@@ -69,7 +69,7 @@ export default function CreatePost() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="flex gap-4 items-start">
           {/* Avatar */}
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white font-bold flex items-center justify-center uppercase select-none shadow-sm shadow-indigo-500/10">
+          <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center uppercase select-none shrink-0">
             {guest?.nickname?.substring(0, 2)}
           </div>
 

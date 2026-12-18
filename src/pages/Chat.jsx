@@ -1,44 +1,121 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Send, Users, Shield, MessageSquare, AlertCircle, Plus, Mic, Paperclip, X, Volume2, Check, Menu, Lock, EyeOff, Clock, UserPlus, MessageCircle, ChevronLeft, Phone, Video, PhoneOff } from 'lucide-react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
+import {
+  Users,
+  Shield,
+  MessageSquare,
+  AlertCircle,
+  Plus,
+  X,
+  Check,
+  Lock,
+  EyeOff,
+  Clock,
+  MessageCircle,
+  ChevronLeft,
+  Phone,
+  Video,
+  Search,
+  Pin,
+  Bell,
+  BellOff,
+  Link2,
+  ArrowDown,
+  Upload,
+  Hash,
+  Home,
+} from 'lucide-react';
 import useAuthStore from '../store/useAuthStore';
 import useChatStore from '../store/useChatStore';
 import useDirectMessageStore from '../store/useDirectMessageStore';
 import getEcho from '../utils/echo';
-import OnlineUsers from '../components/OnlineUsers';
+import Avatar from '../components/Avatar';
 import CallOverlay, { IncomingCallToast } from '../components/CallOverlay';
+import MessageBubble from '../components/chat/MessageBubble';
+import ChatInput from '../components/chat/ChatInput';
+import {
+  CreateRoomModal,
+  InviteModal,
+  PasscodeModal,
+  RequestAccessModal,
+  SearchAndPinnedModal,
+} from '../components/chat/ChatModals';
 
-// Helper to format message time
-const formatMsgTime = (dateStr) => {
+const VIRTUAL_WINDOW_STEP = 60;
+
+function getDateLabel(dateStr) {
   if (!dateStr) return '';
   const d = new Date(dateStr);
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-};
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const diffDays = Math.round((today - target) / 86400000);
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function ChatSkeleton() {
+  return (
+    <div className="space-y-4 p-4 animate-pulse" aria-label="Loading messages">
+      {[false, true, false, false, true].map((own, idx) => (
+        <div key={idx} className={`flex items-end gap-2 ${own ? 'justify-end' : 'justify-start'}`}>
+          {!own && <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 shrink-0" />}
+          <div
+            className={`h-11 rounded-2xl bg-slate-200 dark:bg-slate-800 ${
+              idx % 2 === 0 ? 'w-52' : 'w-36'
+            }`}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function Chat() {
-  const { guest, token, viewedGuestProfile } = useAuthStore();
-  const { 
-    messages, 
-    onlineUsers, 
-    typingUsers, 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { guest, token, openUserProfile } = useAuthStore();
+
+  const {
+    messages,
+    onlineUsers,
+    typingUsers,
     groups,
     activeGroupId,
-    fetchMessages, 
+    fetchMessages,
     fetchGroups,
     createGroup,
     joinGroup,
     setActiveGroupId,
-    sendMessage, 
-    addMessage, 
-    setOnlineUsers, 
-    addOnlineUser, 
-    removeOnlineUser, 
+    sendMessage,
+    retryMessage,
+    dismissFailedMessage,
+    editMessage,
+    deleteMessage,
+    togglePinMessage,
+    flushOfflineQueue,
+    applyMessageEdit,
+    applyMessageDelete,
+    applyMessagePin,
+    addMessage,
+    setOnlineUsers,
+    addOnlineUser,
+    removeOnlineUser,
     setUserTyping,
     loading,
     error,
+    uploadProgress,
     pendingRequests,
     fetchPendingRequests,
-    resolveRequest
+    resolveRequest,
+    notificationsMuted,
+    toggleNotificationsMuted,
+    incrementUnreadTotal,
+    clearUnreadTotal,
+    replyingTo,
+    setReplyingTo,
+    editingMessage,
+    setEditingMessage,
   } = useChatStore();
 
   const {
@@ -48,60 +125,108 @@ export default function Chat() {
     conversationsLoading,
     messagesLoading: dmMessagesLoading,
     dmError,
+    uploadProgress: dmUploadProgress,
+    replyingTo: dmReplyingTo,
+    setReplyingTo: setDmReplyingTo,
+    editingMessage: dmEditingMessage,
+    setEditingMessage: setDmEditingMessage,
     fetchConversations,
     fetchMessages: fetchDmMessages,
     sendMessage: sendDirectMessage,
+    retryMessage: retryDmMessage,
+    dismissFailedMessage: dismissDmFailedMessage,
+    applyMessageEdit: applyDmEdit,
+    applyMessageDelete: applyDmDelete,
     addIncomingMessage,
     setActiveChatReceiverId,
   } = useDirectMessageStore();
 
+  // Navigation & layout state
+  const [activeLeftTab, setActiveLeftTab] = useState(() => (activeChatReceiverId ? 'dms' : 'channels'));
+  const [sidebarQuery, setSidebarQuery] = useState('');
+  const [mobileView, setMobileView] = useState('chat'); // 'list' | 'chat'
+  const [showMembersDrawer, setShowMembersDrawer] = useState(false);
+  const [activeRightTab, setActiveRightTab] = useState('members');
+
+  // Input & media state
   const [text, setText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newGroupName, setNewGroupName] = useState('');
-  const [newGroupVisibility, setNewGroupVisibility] = useState('public');
-  const [newGroupPasscode, setNewGroupPasscode] = useState('');
-
-  // Passcode join states
-  const [showPasscodeModal, setShowPasscodeModal] = useState(false);
-  const [passcodeValue, setPasscodeValue] = useState('');
-  const [passcodeError, setPasscodeError] = useState('');
-  const [pendingJoinGroupId, setPendingJoinGroupId] = useState(null);
-
-  // Private request join states
-  const [showRequestConfirmModal, setShowRequestConfirmModal] = useState(false);
-  const [pendingRequestGroupId, setPendingRequestGroupId] = useState(null);
-
-  // Sidebar tab states
-  const [activeRightTab, setActiveRightTab] = useState('members');
-  const [activeLeftTab, setActiveLeftTab] = useState('channels'); // channels or dms
-
-  // Mobile drawers states
-  const [showMobileRooms, setShowMobileRooms] = useState(false);
-  const [showMobileMembers, setShowMobileMembers] = useState(false);
-
-  // Call states
-  const [callState, setCallState]       = useState(null); // null = no call
-  const [incomingCall, setIncomingCall] = useState(null); // { callerId, callerNickname, callerAvatar, type, offer }
-
-  // Media states
   const [selectedFile, setSelectedFile] = useState(null);
   const [filePreview, setFilePreview] = useState(null);
-  const [fileType, setFileType] = useState(null); // 'image' or 'video'
+  const [fileType, setFileType] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
-  // Recording states
+  // Voice recording state
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const recordingTimerRef = useRef(null);
 
+  // Scroll, virtualization & jump-to-latest state
+  const scrollContainerRef = useRef(null);
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
-  const fileInputRef = useRef(null);
+  const [isNearBottom, setIsNearBottom] = useState(true);
+  const [unreadWhileScrolled, setUnreadWhileScrolled] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(VIRTUAL_WINDOW_STEP);
+  const [highlightedMsgId, setHighlightedMsgId] = useState(null);
 
-  // Fetch initial group list and chat logs
+  // Modals state
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupVisibility, setNewGroupVisibility] = useState('public');
+  const [newGroupPasscode, setNewGroupPasscode] = useState('');
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [showPasscodeModal, setShowPasscodeModal] = useState(false);
+  const [passcodeValue, setPasscodeValue] = useState('');
+  const [passcodeError, setPasscodeError] = useState('');
+  const [pendingJoinGroupId, setPendingJoinGroupId] = useState(null);
+  const [showRequestConfirmModal, setShowRequestConfirmModal] = useState(false);
+  const [pendingRequestGroupId, setPendingRequestGroupId] = useState(null);
+  const [searchPinnedModal, setSearchPinnedModal] = useState({ open: false, mode: 'search' });
+
+  // Call states
+  const [callState, setCallState] = useState(null);
+  const [incomingCall, setIncomingCall] = useState(null);
+
+  const isDmMode = Boolean(activeChatReceiverId);
+  const currentMessages = isDmMode ? dmMessages : messages;
+  const currentReply = isDmMode ? dmReplyingTo : replyingTo;
+  const currentEdit = isDmMode ? dmEditingMessage : editingMessage;
+  const currentUploadProgress = isDmMode ? dmUploadProgress : uploadProgress;
+  const pinnedIds = useMemo(
+    () => currentMessages.filter((m) => Boolean(m.pinned_at)).map((m) => m.id),
+    [currentMessages]
+  );
+
+  // Toast helper
+  const notifyToast = useCallback((title, message, type = 'success') => {
+    window.dispatchEvent(new CustomEvent('app-toast', { detail: { title, message, type } }));
+  }, []);
+
+  // Clear unread tab badge when viewing chat
+  useEffect(() => {
+    clearUnreadTotal();
+  }, [activeGroupId, activeChatReceiverId, clearUnreadTotal]);
+
+  // Handle ?room=<id> invite links
+  useEffect(() => {
+    const roomParam = searchParams.get('room');
+    if (roomParam && groups.length > 0) {
+      const targetId = parseInt(roomParam, 10);
+      const found = groups.find((g) => g.id === targetId);
+      if (found) {
+        setActiveChatReceiverId(null);
+        setActiveGroupId(targetId);
+      }
+      searchParams.delete('room');
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams, groups, setActiveChatReceiverId, setActiveGroupId]);
+
+  // Fetch initial group list and messages
   useEffect(() => {
     fetchGroups();
     if (!activeChatReceiverId) {
@@ -109,71 +234,148 @@ export default function Chat() {
     }
   }, [fetchGroups, fetchMessages, activeGroupId, activeChatReceiverId]);
 
-  // Fetch DM conversations on mount
   useEffect(() => {
     if (guest) {
       fetchConversations();
     }
   }, [guest, fetchConversations]);
 
-  // When navigating to Chat from a profile modal, auto-open the DM
+  const resetConversationUi = useCallback(() => {
+    setVisibleCount(VIRTUAL_WINDOW_STEP);
+    setUnreadWhileScrolled(0);
+    setIsNearBottom(true);
+  }, []);
+
+  // Derive screen-reader announcement from latest incoming message
+  const srAnnouncement = useMemo(() => {
+    if (currentMessages.length === 0) return '';
+    const latest = currentMessages[currentMessages.length - 1];
+    const authorId = (latest?.sender || latest?.guest)?.id;
+    if (authorId === guest?.id) return '';
+    const authorName = (latest?.sender || latest?.guest)?.nickname || 'Someone';
+    return `New message from ${authorName}: ${latest?.content || 'Attachment'}`;
+  }, [currentMessages, guest?.id]);
+
+  // Check if active group requires creator moderation tab
+  const currentGroup = groups.find((g) => g.id === activeGroupId);
+  const showModerationTab =
+    activeGroupId &&
+    currentGroup?.type === 'private' &&
+    currentGroup?.created_by === guest?.id;
+
   useEffect(() => {
-    if (activeChatReceiverId && activeLeftTab !== 'dms') {
-      setActiveLeftTab('dms');
+    if (showModerationTab) {
+      fetchPendingRequests(activeGroupId);
     }
-  }, [activeChatReceiverId]);
+  }, [activeGroupId, showModerationTab, fetchPendingRequests]);
 
-  // Handle auto scroll
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  // Scroll handling & virtualization
+  const scrollToBottom = useCallback((behavior = 'smooth') => {
+    messagesEndRef.current?.scrollIntoView({ behavior });
+    setUnreadWhileScrolled(0);
+  }, []);
 
+  const handleScroll = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 120;
+    setIsNearBottom(nearBottom);
+    if (nearBottom) {
+      setUnreadWhileScrolled(0);
+    }
+
+    // Load older virtualized messages when scrolled near top
+    if (el.scrollTop < 60 && visibleCount < currentMessages.length) {
+      const prevHeight = el.scrollHeight;
+      setVisibleCount((prev) => Math.min(currentMessages.length, prev + VIRTUAL_WINDOW_STEP));
+      requestAnimationFrame(() => {
+        if (scrollContainerRef.current) {
+          scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight - prevHeight;
+        }
+      });
+    }
+  }, [visibleCount, currentMessages.length]);
+
+  const prevCountRef = useRef(currentMessages.length);
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, dmMessages, typingUsers]);
+    const newCount = currentMessages.length;
+    if (newCount > prevCountRef.current) {
+      const latest = currentMessages[newCount - 1];
+      const isFromOther = (latest?.sender?.id || latest?.guest?.id) !== guest?.id;
 
-  // Setup Pusher real-time bindings via Laravel Echo based on active room
+      if (isFromOther && (document.hidden || !isNearBottom)) {
+        incrementUnreadTotal();
+      }
+
+      if (isNearBottom || !isFromOther) {
+        requestAnimationFrame(() => scrollToBottom('smooth'));
+      } else {
+        setUnreadWhileScrolled((prev) => prev + (newCount - prevCountRef.current));
+      }
+    }
+    prevCountRef.current = newCount;
+  }, [currentMessages, guest?.id, isNearBottom, scrollToBottom, incrementUnreadTotal]);
+
+  // Flush IndexedDB offline queue on mount & when network returns
+  useEffect(() => {
+    flushOfflineQueue(guest);
+    const handleOnline = () => {
+      flushOfflineQueue(guest);
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [flushOfflineQueue, guest]);
+
+  // Echo bindings for active room
   useEffect(() => {
     const echo = getEcho(token);
     if (!echo) return;
 
     const channelName = activeGroupId ? `group-chat.${activeGroupId}` : 'chat';
-
-    const channel = echo.join(channelName)
-      .here((users) => {
-        setOnlineUsers(users);
-      })
-      .joining((user) => {
-        addOnlineUser(user);
-      })
-      .leaving((user) => {
-        removeOnlineUser(user.id);
-      })
-      .listen('ChatMessageSent', (data) => {
-        addMessage(data);
-      })
-      .listenForWhisper('typing', (data) => {
-        setUserTyping(data.userId, data.nickname, data.isTyping);
-      });
+    echo
+      .join(channelName)
+      .here((users) => setOnlineUsers(users))
+      .joining((user) => addOnlineUser(user))
+      .leaving((user) => removeOnlineUser(user.id))
+      .listen('ChatMessageSent', (data) => addMessage(data))
+      .listen('MessageUpdated', (data) => applyMessageEdit(data.id, data.content, data.edited_at))
+      .listen('MessageDeleted', (data) => applyMessageDelete(data.id))
+      .listen('MessagePinned', (data) => applyMessagePin(data.id, data.pinned_at))
+      .listenForWhisper('typing', (data) => setUserTyping(data.userId, data.nickname, data.isTyping));
 
     return () => {
       echo.leave(channelName);
     };
-  }, [token, activeGroupId, setOnlineUsers, addOnlineUser, removeOnlineUser, addMessage, setUserTyping]);
+  }, [
+    token,
+    activeGroupId,
+    setOnlineUsers,
+    addOnlineUser,
+    removeOnlineUser,
+    addMessage,
+    setUserTyping,
+    applyMessageEdit,
+    applyMessageDelete,
+    applyMessagePin,
+  ]);
 
-  // Subscribe to private direct-chat channel for incoming DMs + call signals
+  // Echo bindings for direct messages + calls
   useEffect(() => {
     if (!token || !guest) return;
     const echo = getEcho(token);
     if (!echo) return;
 
     const dmChannelName = `direct-chat.${guest.id}`;
-    echo.private(dmChannelName)
+    echo
+      .private(dmChannelName)
       .listen('DirectMessageSent', (data) => {
         addIncomingMessage(data);
+        if (document.hidden) incrementUnreadTotal();
       })
+      .listenForWhisper('message-edited', (data) => applyDmEdit(data.id, data.content))
+      .listenForWhisper('message-deleted', (data) => applyDmDelete(data.id))
       .listenForWhisper('incoming-call', (data) => {
-        // data: { callerId, callerNickname, callerAvatar, type }
         if (data.callerId === guest.id) return;
         setIncomingCall(data);
       });
@@ -181,186 +383,168 @@ export default function Chat() {
     return () => {
       echo.leave(dmChannelName);
     };
-  }, [token, guest, addIncomingMessage]);
+  }, [token, guest, addIncomingMessage, applyDmEdit, applyDmDelete, incrementUnreadTotal]);
 
-  // ── Call handlers ──────────────────────────────────────────────
-  const startCall = useCallback((type) => {
-    if (!activeChatReceiverId) return;
+  // Call handlers
+  const startCall = useCallback(
+    (type) => {
+      if (!activeChatReceiverId) return;
+      const echo = getEcho(token);
+      if (!echo) return;
+      const recipient = conversations.find((c) => c.id === activeChatReceiverId);
 
-    const echo = getEcho(token);
-    if (!echo) return;
-
-    // Look up recipient directly from store state to avoid forward reference
-    const recipient = conversations.find((c) => c.id === activeChatReceiverId);
-
-    // Notify receiver via their DM channel
-    echo.private(`direct-chat.${activeChatReceiverId}`)
-      .whisper('incoming-call', {
+      echo.private(`direct-chat.${activeChatReceiverId}`).whisper('incoming-call', {
         callerId: guest.id,
         callerNickname: guest.nickname,
         callerAvatar: guest.avatar_url,
         type,
       });
 
-    setCallState({
-      active: true,
-      type,
-      receiverId: activeChatReceiverId,
-      receiverNickname: recipient?.nickname,
-      receiverAvatar: recipient?.avatar_url,
-      isIncoming: false,
-    });
-  }, [activeChatReceiverId, conversations, guest, token]);
+      setCallState({
+        active: true,
+        type,
+        isIncoming: false,
+        receiverId: activeChatReceiverId,
+        receiverNickname: recipient?.nickname || 'User',
+        receiverAvatar: recipient?.avatar_url,
+      });
+    },
+    [activeChatReceiverId, token, guest, conversations]
+  );
 
   const acceptIncomingCall = useCallback(() => {
     if (!incomingCall) return;
     setCallState({
       active: true,
       type: incomingCall.type,
+      isIncoming: true,
       callerId: incomingCall.callerId,
       callerNickname: incomingCall.callerNickname,
       callerAvatar: incomingCall.callerAvatar,
-      receiverId: incomingCall.callerId,
-      receiverNickname: incomingCall.callerNickname,
-      receiverAvatar: incomingCall.callerAvatar,
-      isIncoming: true,
-      autoAccept: true,
     });
     setIncomingCall(null);
   }, [incomingCall]);
 
   const declineIncomingCall = useCallback(() => {
-    setIncomingCall(null);
-  }, []);
-
-  const handleCallEnd = useCallback(() => {
-    setCallState(null);
-  }, []);
-
-  // Recording timer effect
-  useEffect(() => {
-    if (isRecording) {
-      recordingTimerRef.current = setInterval(() => {
-        setRecordingSeconds((prev) => prev + 1);
-      }, 1000);
-    } else {
-      clearInterval(recordingTimerRef.current);
-      setRecordingSeconds(0);
-    }
-
-    return () => clearInterval(recordingTimerRef.current);
-  }, [isRecording]);
-
-  // Format recording seconds (e.g. 0:05)
-  const formatTime = (seconds) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  // Handle typing indicators
-  const handleTextChange = (e) => {
-    setText(e.target.value);
-
+    if (!incomingCall) return;
     const echo = getEcho(token);
-    if (!echo) return;
+    if (echo) {
+      const [a, b] = [guest.id, incomingCall.callerId].sort((x, y) => x - y);
+      echo.private(`call-signal.${a}.${b}`).whisper('call-end', {});
+    }
+    setIncomingCall(null);
+  }, [incomingCall, token, guest]);
 
+  const handleCallEnd = useCallback(() => setCallState(null), []);
+
+  // Typing whisper
+  const sendTypingStatus = (typing) => {
+    if (isDmMode) return;
+    const echo = getEcho(token);
+    if (!echo || !guest) return;
     const channelName = activeGroupId ? `group-chat.${activeGroupId}` : 'chat';
-
-    if (!isTyping) {
-      setIsTyping(true);
+    try {
       echo.join(channelName).whisper('typing', {
         userId: guest.id,
         nickname: guest.nickname,
-        isTyping: true,
+        isTyping: typing,
       });
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleTextChange = (e) => {
+    const val = e.target.value;
+    setText(val);
+
+    if (!isTyping && val.trim()) {
+      setIsTyping(true);
+      sendTypingStatus(true);
     }
 
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    
     typingTimeoutRef.current = setTimeout(() => {
       setIsTyping(false);
-      echo.join(channelName).whisper('typing', {
-        userId: guest.id,
-        nickname: guest.nickname,
-        isTyping: false,
-      });
+      sendTypingStatus(false);
     }, 2000);
   };
 
-  // Submit standard text or media message
-  const handleSend = async (e) => {
-    e.preventDefault();
-    if (!text.trim() && !selectedFile) return;
-
-    setUploading(true);
-    const messageContent = text;
-    const fileToSend = selectedFile;
-    const typeToSend = fileType;
-
-    // Reset input states immediately
-    setText('');
-    setSelectedFile(null);
-    setFilePreview(null);
-    setFileType(null);
-
-    if (activeChatReceiverId) {
-      // Route to Direct Message
-      await sendDirectMessage(messageContent, fileToSend, typeToSend);
-    } else {
-      // Route to Group / Global Chat
-      const echo = getEcho(token);
-      const channelName = activeGroupId ? `group-chat.${activeGroupId}` : 'chat';
-      if (echo && isTyping) {
-        setIsTyping(false);
-        echo.join(channelName).whisper('typing', {
-          userId: guest.id,
-          nickname: guest.nickname,
-          isTyping: false,
-        });
-      }
-      await sendMessage(messageContent, fileToSend, typeToSend);
+  // File selection & drag-and-drop
+  const processSelectedFile = (file) => {
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      notifyToast('File too large', 'Maximum file size is 15 MB.', 'error');
+      return;
     }
 
-    setUploading(false);
+    setSelectedFile(file);
+    if (file.type.startsWith('video/')) {
+      setFileType('video');
+      setFilePreview(URL.createObjectURL(file));
+    } else if (file.type.startsWith('image/')) {
+      setFileType('image');
+      setFilePreview(URL.createObjectURL(file));
+    } else {
+      setFileType('file');
+      setFilePreview(null);
+    }
   };
 
-  // Voice recording handlers
+  const handleFileChange = (e) => {
+    processSelectedFile(e.target.files?.[0]);
+  };
+
+  const clearFileSelection = () => {
+    setSelectedFile(null);
+    if (filePreview) URL.revokeObjectURL(filePreview);
+    setFilePreview(null);
+    setFileType(null);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) processSelectedFile(file);
+  };
+
+  // Voice recording
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      audioChunksRef.current = [];
-      
       const mediaRecorder = new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
 
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) {
-          audioChunksRef.current.push(e.data);
-        }
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) audioChunksRef.current.push(event.data);
       };
 
       mediaRecorder.onstop = async () => {
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        const voiceFile = new File([audioBlob], 'voice.webm', { type: 'audio/webm' });
+        const audioFile = new File([audioBlob], `voice_${Date.now()}.webm`, { type: 'audio/webm' });
+        stream.getTracks().forEach((track) => track.stop());
 
         setUploading(true);
-        if (activeChatReceiverId) {
-          await sendDirectMessage('', voiceFile, 'voice');
+        if (isDmMode) {
+          await sendDirectMessage('', audioFile, 'voice', guest, currentReply);
+          setDmReplyingTo(null);
         } else {
-          await sendMessage('', voiceFile, 'voice');
+          await sendMessage('', audioFile, 'voice', guest, currentReply);
+          setReplyingTo(null);
         }
         setUploading(false);
-
-        // Stop all tracks on the stream
-        stream.getTracks().forEach((track) => track.stop());
       };
 
       mediaRecorder.start();
       setIsRecording(true);
-    } catch (err) {
-      console.error('Microphone access denied', err);
-      alert('Microphone access is required to record voice notes.');
+      setRecordingSeconds(0);
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingSeconds((prev) => prev + 1);
+      }, 1000);
+    } catch {
+      notifyToast('Microphone unavailable', 'Please allow microphone access to record voice notes.', 'error');
     }
   };
 
@@ -368,60 +552,92 @@ export default function Chat() {
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
       setIsRecording(false);
+      clearInterval(recordingTimerRef.current);
     }
   };
 
-  // File attachments pickers
-  const triggerFileSelect = () => {
-    fileInputRef.current.click();
+  const cancelRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.onstop = null;
+      mediaRecorderRef.current.stop();
+      mediaRecorderRef.current.stream?.getTracks().forEach((t) => t.stop());
+      setIsRecording(false);
+      clearInterval(recordingTimerRef.current);
+    }
   };
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+  // Submit message or save edit
+  const handleSend = async (e) => {
+    e?.preventDefault?.();
+    if (uploading) return;
 
-    if (file.size > 20 * 1024 * 1024) {
-      alert('File size exceeds the 20MB limit.');
+    if (currentEdit) {
+      if (!text.trim()) return;
+      const trimmed = text.trim();
+      if (isDmMode) {
+        applyDmEdit(currentEdit.id, trimmed);
+        setDmEditingMessage(null);
+      } else {
+        await editMessage(currentEdit.id, trimmed);
+        setEditingMessage(null);
+      }
+      setText('');
       return;
     }
 
-    setSelectedFile(file);
-    
-    // Determine type
-    const isVideo = file.type.includes('video');
-    setFileType(isVideo ? 'video' : 'image');
+    if (!text.trim() && !selectedFile) return;
 
-    // Create preview
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setFilePreview(reader.result);
-    };
-    reader.readAsDataURL(file);
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    setIsTyping(false);
+    sendTypingStatus(false);
+
+    const contentToSend = text.trim();
+    const fileToSend = selectedFile;
+    const typeToSend = fileType;
+    const replyTarget = currentReply;
+
+    setText('');
+    clearFileSelection();
+    if (isDmMode) setDmReplyingTo(null);
+    else setReplyingTo(null);
+
+    setUploading(true);
+    if (isDmMode) {
+      await sendDirectMessage(contentToSend, fileToSend, typeToSend, guest, replyTarget);
+    } else {
+      await sendMessage(contentToSend, fileToSend, typeToSend, guest, replyTarget);
+    }
+    setUploading(false);
   };
 
-  const clearFileSelection = () => {
-    setSelectedFile(null);
-    setFilePreview(null);
-    setFileType(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+  const handleDeleteMessage = (msgId) => {
+    if (isDmMode) {
+      applyDmDelete(msgId);
+    } else {
+      deleteMessage(msgId);
     }
   };
 
-  const activeGroup = groups.find((g) => g.id === activeGroupId);
-  const isCreatorOfActiveGroup = activeGroup && activeGroup.is_creator;
-  const showModerationTab = isCreatorOfActiveGroup && activeGroup.type === 'private';
-
-  useEffect(() => {
-    if (activeGroupId && isCreatorOfActiveGroup && activeGroup.type === 'private') {
-      fetchPendingRequests(activeGroupId);
+  const handleJumpToMessage = (msgId) => {
+    const idx = currentMessages.findIndex((m) => m.id === msgId);
+    if (idx !== -1 && currentMessages.length - idx > visibleCount) {
+      setVisibleCount(currentMessages.length - idx + 10);
     }
-  }, [activeGroupId, activeGroup, isCreatorOfActiveGroup, fetchPendingRequests]);
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`msg-${msgId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setHighlightedMsgId(msgId);
+        setTimeout(() => setHighlightedMsgId(null), 1800);
+      }
+    });
+  };
 
-  // Switch chat room
-  const handleRoomSelect = async (groupId) => {
-    if (groupId === activeGroupId) return;
-    
+  // Room switching & joining
+  const handleRoomClick = async (groupId) => {
+    setActiveChatReceiverId(null);
+    setMobileView('chat');
+    resetConversationUi();
     if (groupId === null) {
       setActiveGroupId(null);
       return;
@@ -430,43 +646,36 @@ export default function Chat() {
     const group = groups.find((g) => g.id === groupId);
     if (!group) return;
 
-    // If already a member or creator, activate right away
-    if (group.is_member || group.is_creator) {
+    if (group.is_member) {
       setActiveGroupId(groupId);
       return;
     }
 
-    // Otherwise, trigger join prompt based on type
-    if (group.type === 'protected') {
+    if (group.type === 'passcode') {
       setPendingJoinGroupId(groupId);
       setPasscodeValue('');
       setPasscodeError('');
       setShowPasscodeModal(true);
     } else if (group.type === 'private') {
       if (group.request_status === 'pending') {
-        alert('Your request to join this group is pending approval from the creator.');
-      } else if (group.request_status === 'rejected') {
-        alert('Your request to join this group was rejected by the creator.');
+        notifyToast('Request pending', 'Waiting for the room creator to approve your request.', 'success');
       } else {
         setPendingRequestGroupId(groupId);
         setShowRequestConfirmModal(true);
       }
     } else {
-      // Public group
       const res = await joinGroup(groupId);
       if (res.success) {
         setActiveGroupId(groupId);
       } else {
-        alert(res.error || 'Failed to join group.');
+        notifyToast('Could not join room', res.error || 'Failed to join room.', 'error');
       }
     }
   };
 
-  // Submit passcode
   const handlePasscodeSubmit = async (e) => {
     e.preventDefault();
     if (!passcodeValue.trim() || !pendingJoinGroupId) return;
-
     setPasscodeError('');
     const res = await joinGroup(pendingJoinGroupId, passcodeValue);
     if (res.success) {
@@ -478,1184 +687,750 @@ export default function Chat() {
     }
   };
 
-  // Submit join request
   const handleRequestConfirmSubmit = async () => {
     if (!pendingRequestGroupId) return;
-
     const res = await joinGroup(pendingRequestGroupId);
     setShowRequestConfirmModal(false);
     setPendingRequestGroupId(null);
     if (res.success) {
-      alert(res.message || 'Join request submitted for creator approval.');
+      notifyToast('Request sent', res.message || 'Your join request has been submitted.');
     } else {
-      alert(res.error || 'Failed to submit request.');
+      notifyToast('Request failed', res.error || 'Failed to submit request.', 'error');
     }
   };
 
-  // Create group chat handler
   const handleCreateGroupSubmit = async (e) => {
     e.preventDefault();
     if (!newGroupName.trim()) return;
-
-    const group = await createGroup(newGroupName, newGroupVisibility, newGroupPasscode);
+    const group = await createGroup(newGroupName.trim(), newGroupVisibility, newGroupPasscode);
     if (group) {
       setNewGroupName('');
       setNewGroupVisibility('public');
       setNewGroupPasscode('');
       setShowCreateModal(false);
-      // Automatically enter new group
+      setActiveChatReceiverId(null);
       setActiveGroupId(group.id);
+      setMobileView('chat');
     }
   };
 
-  const activeRoomName = activeChatReceiverId
-    ? (conversations.find((c) => c.id === activeChatReceiverId)?.nickname || 'Direct Message')
-    : activeGroupId
-      ? groups.find((g) => g.id === activeGroupId)?.name || 'Group Chat'
-      : 'Global Room';
+  // Virtualized slice + grouping + date separators
+  const visibleMessages = useMemo(() => {
+    if (currentMessages.length <= visibleCount) return currentMessages;
+    return currentMessages.slice(currentMessages.length - visibleCount);
+  }, [currentMessages, visibleCount]);
 
   const activeDmRecipient = activeChatReceiverId
     ? conversations.find((c) => c.id === activeChatReceiverId)
     : null;
 
+  const activeRoomName = isDmMode
+    ? activeDmRecipient?.nickname || 'Direct Message'
+    : activeGroupId
+    ? currentGroup?.name || 'Room'
+    : 'Global Room';
+
   const typingList = Object.values(typingUsers);
 
-  const renderRightSidebarContents = () => {
-    if (!showModerationTab) {
-      return (
-        <div className="flex flex-col space-y-4 h-full">
-          <h3 className="font-bold text-slate-800 dark:text-slate-105 text-sm flex items-center gap-2 text-left">
-            <Users size={16} className="text-indigo-500" />
-            Online Users ({onlineUsers.length})
-          </h3>
-          <div className="flex-1 overflow-y-auto space-y-2">
-            {onlineUsers.map((user) => {
-              const isSelf = user.id === guest?.id;
-              return (
-                <div
-                  key={user.id}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors ${
-                    isSelf 
-                      ? 'bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100/50 dark:border-indigo-900/30' 
-                      : 'hover:bg-slate-50 dark:hover:bg-slate-900/40'
-                  }`}
-                >
-                  <div className="w-6 h-6 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-800 flex items-center justify-center font-bold uppercase text-[9px] text-slate-550 shrink-0">
-                    {user.avatar_url ? (
-                      <img src={user.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-                    ) : (
-                      user.nickname?.substring(0, 2)
-                    )}
-                  </div>
-                  <span className="font-semibold text-slate-700 dark:text-slate-350 truncate flex-1 text-left">
-                    {user.nickname} {isSelf && '(You)'}
-                  </span>
-                  {user.is_admin && (
-                    <Shield size={12} className="text-indigo-505 shrink-0" />
-                  )}
-                </div>
-              );
-            })}
+  const filteredGroups = groups.filter((g) =>
+    g.name.toLowerCase().includes(sidebarQuery.trim().toLowerCase())
+  );
+  const filteredConversations = conversations.filter((c) =>
+    c.nickname.toLowerCase().includes(sidebarQuery.trim().toLowerCase())
+  );
+
+  return (
+    <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-4 min-h-0 h-full">
+      {/* Screen-reader live region */}
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {srAnnouncement}
+      </div>
+
+      {/* ── LEFT PANE: Chat List Sidebar (Desktop: 4 cols, Mobile: full when mobileView === 'list') ── */}
+      <aside
+        aria-label="Conversations"
+        className={`${
+          mobileView === 'list' ? 'flex' : 'hidden md:flex'
+        } md:col-span-4 flex-col surface-card sm:rounded-2xl overflow-hidden min-h-0 h-full`}
+      >
+        {/* Mobile Top Bar for List View */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 md:hidden">
+          <div className="flex items-center gap-2">
+            <Link
+              to="/"
+              aria-label="Back to Feed"
+              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+            >
+              <Home size={18} />
+            </Link>
+            <h1 className="font-bold text-slate-900 dark:text-slate-100 text-base">Chats</h1>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowCreateModal(true)}
+            aria-label="Create room"
+            className="btn-primary py-1.5 px-3 text-xs"
+          >
+            <Plus size={14} />
+            <span>New Room</span>
+          </button>
+        </div>
+
+        {/* Channels / DMs Switcher */}
+        <div className="p-3 border-b border-slate-200 dark:border-slate-800 space-y-2.5 shrink-0">
+          <div className="flex items-center gap-2">
+            <div className="flex-1 grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setActiveLeftTab('channels')}
+                className={`py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  activeLeftTab === 'channels'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                Rooms
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveLeftTab('dms')}
+                className={`py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                  activeLeftTab === 'dms'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <span>Direct</span>
+                {conversations.some((c) => c.unread_count > 0) && (
+                  <span className="w-2 h-2 rounded-full bg-red-600" aria-label="Unread direct messages" />
+                )}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              aria-label="Create new room"
+              title="Create new room"
+              className="hidden md:flex w-9 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white items-center justify-center transition-colors cursor-pointer shrink-0"
+            >
+              <Plus size={18} />
+            </button>
+          </div>
+
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={sidebarQuery}
+              onChange={(e) => setSidebarQuery(e.target.value)}
+              placeholder={activeLeftTab === 'channels' ? 'Filter rooms...' : 'Filter direct messages...'}
+              aria-label="Filter conversations"
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-600"
+            />
           </div>
         </div>
-      );
-    }
 
-    return (
-      <div className="flex flex-col space-y-4 h-full">
-        {/* Tab Header */}
-        <div className="flex border-b border-slate-200 dark:border-slate-800 pb-1">
-          <button
-            onClick={() => setActiveRightTab('members')}
-            className={`flex-1 pb-2 text-xs font-bold text-center border-b-2 transition-colors cursor-pointer ${
-              activeRightTab === 'members'
-                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 font-bold'
-                : 'border-transparent text-slate-400 dark:text-slate-500 hover:text-slate-600'
-            }`}
-          >
-            Members ({onlineUsers.length})
-          </button>
-          <button
-            onClick={() => setActiveRightTab('requests')}
-            className={`flex-1 pb-2 text-xs font-bold text-center border-b-2 transition-colors cursor-pointer relative ${
-              activeRightTab === 'requests'
-                ? 'border-indigo-600 text-indigo-605 dark:text-indigo-400 font-bold'
-                : 'border-transparent text-slate-400 dark:text-slate-500 hover:text-slate-600'
-            }`}
-          >
-            Requests
-            {pendingRequests.length > 0 && (
-              <span className="absolute -top-1 right-2 bg-rose-500 text-white text-[8px] font-black w-4 h-4 rounded-full flex items-center justify-center animate-bounce">
-                {pendingRequests.length}
-              </span>
-            )}
-          </button>
-        </div>
+        {/* Rooms / DMs List */}
+        <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
+          {activeLeftTab === 'channels' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => handleRoomClick(null)}
+                className={`w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer flex items-center justify-between ${
+                  activeGroupId === null && !isDmMode
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Hash size={16} className="shrink-0 opacity-80" />
+                  <span className="truncate">Global Room</span>
+                </span>
+              </button>
 
-        {/* Tab Content */}
-        <div className="flex-1 overflow-y-auto min-h-0 text-left">
-          {activeRightTab === 'members' ? (
-            <div className="space-y-2">
-              {onlineUsers.map((user) => {
-                const isSelf = user.id === guest?.id;
+              {filteredGroups.map((group) => {
+                const isActive = activeGroupId === group.id && !isDmMode;
                 return (
-                  <div
-                    key={user.id}
-                    className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors ${
-                      isSelf 
-                        ? 'bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100/50 dark:border-indigo-900/30' 
-                        : 'hover:bg-slate-50 dark:hover:bg-slate-900/40'
+                  <button
+                    key={group.id}
+                    type="button"
+                    onClick={() => handleRoomClick(group.id)}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                      isActive
+                        ? 'bg-indigo-600 text-white'
+                        : 'text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <div className="w-6 h-6 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-800 flex items-center justify-center font-bold uppercase text-[9px] text-slate-500 shrink-0">
-                      {user.avatar_url ? (
-                        <img src={user.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-                      ) : (
-                        user.nickname?.substring(0, 2)
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Hash size={16} className="shrink-0 opacity-80" />
+                      <span className="truncate">{group.name}</span>
+                      {!group.is_member && group.type !== 'public' && (
+                        group.type === 'passcode' ? (
+                          <Lock size={12} className="shrink-0 opacity-75" />
+                        ) : group.request_status === 'pending' ? (
+                          <Clock size={12} className="shrink-0 opacity-75" />
+                        ) : (
+                          <EyeOff size={12} className="shrink-0 opacity-75" />
+                        )
                       )}
-                    </div>
-                    <span className="font-semibold text-slate-700 dark:text-slate-350 truncate flex-1">
-                      {user.nickname} {isSelf && '(You)'}
                     </span>
-                    {user.is_admin && (
-                      <Shield size={12} className="text-indigo-500 shrink-0" />
-                    )}
-                  </div>
+                    <span
+                      className={`text-[11px] px-1.5 py-0.5 rounded-md shrink-0 ${
+                        isActive ? 'bg-indigo-700 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {group.members_count || 1}
+                    </span>
+                  </button>
                 );
               })}
+            </>
+          ) : conversationsLoading ? (
+            <div className="space-y-2 p-2 animate-pulse">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-12 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              ))}
+            </div>
+          ) : filteredConversations.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 px-4 text-center text-slate-500 dark:text-slate-400 space-y-2">
+              <MessageCircle size={28} />
+              <p className="text-xs font-medium">
+                No direct messages yet. Click a member&apos;s name to start a conversation.
+              </p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {pendingRequests.length > 0 ? (
-                pendingRequests.map((req) => (
-                  <div key={req.id} className="p-3 rounded-2xl bg-white/50 dark:bg-slate-900/50 border border-slate-205 dark:border-slate-800/50 flex flex-col gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-850 flex items-center justify-center font-bold uppercase text-[9px] text-slate-500 shrink-0">
-                        {req.guest?.avatar_url ? (
-                          <img src={req.guest.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-                        ) : (
-                          req.guest?.nickname?.substring(0, 2)
-                        )}
+            filteredConversations.map((conv) => {
+              const isActive = activeChatReceiverId === conv.id;
+              const unread = conv.unread_count || 0;
+              const previewText = conv.last_message
+                ? conv.last_message.content ||
+                  (conv.last_message.media_type === 'image'
+                    ? 'Image attachment'
+                    : conv.last_message.media_type === 'video'
+                    ? 'Video attachment'
+                    : conv.last_message.media_type === 'voice'
+                    ? 'Voice message'
+                    : 'File attachment')
+                : 'No messages yet';
+
+              return (
+                <button
+                  key={conv.id}
+                  type="button"
+                  onClick={() => {
+                    fetchDmMessages(conv.id);
+                    setMobileView('chat');
+                    resetConversationUi();
+                  }}
+                  className={`w-full text-left px-3 py-2.5 rounded-xl transition-colors cursor-pointer flex items-center gap-3 ${
+                    isActive
+                      ? 'bg-indigo-600 text-white'
+                      : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100'
+                  }`}
+                >
+                  <Avatar name={conv.nickname} avatarUrl={conv.avatar_url} size="sm" status="online" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold truncate">{conv.nickname}</p>
+                    <p
+                      className={`text-xs truncate ${
+                        isActive ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {previewText}
+                    </p>
+                  </div>
+                  {unread > 0 && !isActive && (
+                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                      {unread > 99 ? '99+' : unread}
+                    </span>
+                  )}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </aside>
+
+      {/* ── RIGHT PANE: Active Conversation (Desktop: 8 cols, Mobile: full when mobileView === 'chat') ── */}
+      <section
+        aria-label="Active conversation"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
+        className={`${
+          mobileView === 'chat' ? 'flex' : 'hidden md:flex'
+        } md:col-span-8 flex-col surface-card sm:rounded-2xl overflow-hidden min-h-0 h-full relative`}
+      >
+        {/* Drag & Drop Overlay */}
+        {isDragging && (
+          <div className="absolute inset-0 z-40 bg-indigo-600/90 text-white flex flex-col items-center justify-center gap-2 pointer-events-none">
+            <Upload size={36} />
+            <p className="text-sm font-bold">Drop file to attach</p>
+          </div>
+        )}
+
+        {/* Sticky Conversation Header */}
+        <header className="sticky top-0 z-20 px-3 sm:px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {/* Mobile Back Button */}
+            <button
+              type="button"
+              onClick={() => setMobileView('list')}
+              aria-label="Back to conversations"
+              className="md:hidden p-2 -ml-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              <ChevronLeft size={20} />
+            </button>
+
+            {isDmMode && activeDmRecipient ? (
+              <Avatar
+                name={activeDmRecipient.nickname}
+                avatarUrl={activeDmRecipient.avatar_url}
+                size="md"
+                status="online"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <Hash size={18} />
+              </div>
+            )}
+
+            <div className="min-w-0">
+              <h1 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base truncate">
+                {activeRoomName}
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-600 inline-block" />
+                {isDmMode ? 'Direct message' : `${onlineUsers.length} online`}
+              </p>
+            </div>
+          </div>
+
+          {/* Header Actions */}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setSearchPinnedModal({ open: true, mode: 'search' })}
+              aria-label="Search messages"
+              title="Search messages"
+              className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+            >
+              <Search size={17} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSearchPinnedModal({ open: true, mode: 'pinned' })}
+              aria-label="Pinned messages"
+              title="Pinned messages"
+              className="relative w-9 h-9 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+            >
+              <Pin size={17} />
+              {pinnedIds.length > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-indigo-600" />
+              )}
+            </button>
+
+            {!isDmMode && (
+              <button
+                type="button"
+                onClick={() => setShowInviteModal(true)}
+                aria-label="Copy room invite link"
+                title="Invite link"
+                className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+              >
+                <Link2 size={17} />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={toggleNotificationsMuted}
+              aria-label={notificationsMuted ? 'Unmute notifications' : 'Mute notifications'}
+              title={notificationsMuted ? 'Notifications muted' : 'Mute notifications'}
+              className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+            >
+              {notificationsMuted ? <BellOff size={17} /> : <Bell size={17} />}
+            </button>
+
+            {isDmMode ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => startCall('voice')}
+                  aria-label="Start voice call"
+                  title="Voice call"
+                  className="w-9 h-9 flex items-center justify-center rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-400 cursor-pointer"
+                >
+                  <Phone size={17} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startCall('video')}
+                  aria-label="Start video call"
+                  title="Video call"
+                  className="w-9 h-9 flex items-center justify-center rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-400 cursor-pointer"
+                >
+                  <Video size={17} />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowMembersDrawer(true)}
+                aria-label="View online members"
+                title="Members"
+                className="relative w-9 h-9 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+              >
+                <Users size={17} />
+                {pendingRequests.length > 0 && (
+                  <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-red-600" />
+                )}
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Scrollable Messages Area */}
+        <div
+          ref={scrollContainerRef}
+          onScroll={handleScroll}
+          role="log"
+          aria-label="Messages"
+          className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 min-h-0"
+        >
+          {(isDmMode ? dmError : error) ? (
+            <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
+              <div className="w-12 h-12 rounded-xl bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400 flex items-center justify-center">
+                <AlertCircle size={24} />
+              </div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {isDmMode ? dmError : error}
+              </p>
+              <button
+                type="button"
+                onClick={() => (isDmMode ? fetchDmMessages(activeChatReceiverId) : fetchMessages())}
+                className="btn-ghost text-xs"
+              >
+                Try Again
+              </button>
+            </div>
+          ) : (isDmMode ? dmMessagesLoading : loading) ? (
+            <ChatSkeleton />
+          ) : visibleMessages.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
+              <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <MessageSquare size={24} />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  No messages yet
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Send a message below to start the conversation.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              {currentMessages.length > visibleMessages.length && (
+                <div className="flex justify-center pb-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setVisibleCount((prev) =>
+                        Math.min(currentMessages.length, prev + VIRTUAL_WINDOW_STEP)
+                      )
+                    }
+                    className="btn-ghost text-xs py-1 px-3"
+                  >
+                    Load earlier messages ({currentMessages.length - visibleMessages.length} more)
+                  </button>
+                </div>
+              )}
+
+              {visibleMessages.map((msg, index) => {
+                const prev = index > 0 ? visibleMessages[index - 1] : null;
+                const next = index < visibleMessages.length - 1 ? visibleMessages[index + 1] : null;
+
+                const currentAuthorId = (msg.sender || msg.guest)?.id;
+                const prevAuthorId = prev ? (prev.sender || prev.guest)?.id : null;
+                const nextAuthorId = next ? (next.sender || next.guest)?.id : null;
+
+                const currentDate = getDateLabel(msg.created_at);
+                const prevDate = prev ? getDateLabel(prev.created_at) : null;
+                const showDateSeparator = currentDate && currentDate !== prevDate;
+
+                const withinFiveMinPrev =
+                  prev &&
+                  Math.abs(new Date(msg.created_at) - new Date(prev.created_at)) < 5 * 60 * 1000;
+                const withinFiveMinNext =
+                  next &&
+                  Math.abs(new Date(next.created_at) - new Date(msg.created_at)) < 5 * 60 * 1000;
+
+                const isFirstInGroup =
+                  showDateSeparator || !prev || prevAuthorId !== currentAuthorId || !withinFiveMinPrev;
+                const isLastInGroup =
+                  !next ||
+                  getDateLabel(next.created_at) !== currentDate ||
+                  nextAuthorId !== currentAuthorId ||
+                  !withinFiveMinNext;
+
+                const isOwn = currentAuthorId === guest?.id;
+
+                return (
+                  <React.Fragment key={msg.id}>
+                    {showDateSeparator && (
+                      <div className="flex items-center justify-center my-4" role="separator">
+                        <span className="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          {currentDate}
+                        </span>
                       </div>
-                      <span className="font-bold text-slate-800 dark:text-slate-200 text-xs truncate flex-1">
+                    )}
+
+                    <MessageBubble
+                      msg={msg}
+                      isOwn={isOwn}
+                      isFirstInGroup={isFirstInGroup}
+                      isLastInGroup={isLastInGroup}
+                      isPinned={Boolean(msg.pinned_at)}
+                      highlight={highlightedMsgId === msg.id}
+                      onReply={(m) => (isDmMode ? setDmReplyingTo(m) : setReplyingTo(m))}
+                      onPin={(id) => (!isDmMode ? togglePinMessage(id) : null)}
+                      onEdit={(m) => {
+                        if (isDmMode) setDmEditingMessage(m);
+                        else setEditingMessage(m);
+                        setText(m.content || '');
+                      }}
+                      onDelete={handleDeleteMessage}
+                      onRetry={(id) => (isDmMode ? retryDmMessage(id, guest) : retryMessage(id, guest))}
+                      onDismissFailed={(id) =>
+                        isDmMode ? dismissDmFailedMessage(id) : dismissFailedMessage(id)
+                      }
+                      onAuthorClick={(id) => openUserProfile(id)}
+                    />
+                  </React.Fragment>
+                );
+              })}
+            </>
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Jump to Latest Button */}
+        {!isNearBottom && (
+          <div className="absolute bottom-20 right-4 z-20">
+            <button
+              type="button"
+              onClick={() => scrollToBottom('smooth')}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-md cursor-pointer"
+            >
+              <ArrowDown size={14} />
+              <span>Jump to latest</span>
+              {unreadWhileScrolled > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-white text-indigo-700 text-[10px] font-bold">
+                  {unreadWhileScrolled}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* Typing Indicator */}
+        {!isDmMode && typingList.length > 0 && (
+          <div className="px-4 py-1 text-xs text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 shrink-0">
+            <span className="font-semibold">{typingList.join(', ')}</span>{' '}
+            {typingList.length === 1 ? 'is' : 'are'} typing...
+          </div>
+        )}
+
+        {/* Input Bar */}
+        <ChatInput
+          text={text}
+          onTextChange={handleTextChange}
+          onSubmit={handleSend}
+          selectedFile={selectedFile}
+          filePreview={filePreview}
+          fileType={fileType}
+          onFileSelect={handleFileChange}
+          onClearFile={clearFileSelection}
+          uploadProgress={currentUploadProgress}
+          isRecording={isRecording}
+          recordingSeconds={recordingSeconds}
+          onStartRecording={startRecording}
+          onCancelRecording={cancelRecording}
+          onStopRecording={stopRecording}
+          replyingTo={currentReply}
+          onCancelReply={() => (isDmMode ? setDmReplyingTo(null) : setReplyingTo(null))}
+          editingMessage={currentEdit}
+          onCancelEdit={() => {
+            if (isDmMode) setDmEditingMessage(null);
+            else setEditingMessage(null);
+            setText('');
+          }}
+          disabled={uploading}
+        />
+      </section>
+
+      {/* ── Members & Moderation Slide-over Drawer ── */}
+      {showMembersDrawer && !isDmMode && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/50" role="dialog" aria-modal="true" aria-label="Room members">
+          <div className="w-80 max-w-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 h-full flex flex-col p-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <h2 className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">
+                <Users size={16} className="text-indigo-600" />
+                <span>Online Members ({onlineUsers.length})</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowMembersDrawer(false)}
+                aria-label="Close members drawer"
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {showModerationTab && (
+              <div className="flex border-b border-slate-200 dark:border-slate-800 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveRightTab('members')}
+                  className={`flex-1 py-2 text-xs font-semibold border-b-2 cursor-pointer ${
+                    activeRightTab === 'members'
+                      ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                      : 'border-transparent text-slate-500'
+                  }`}
+                >
+                  Members
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveRightTab('requests')}
+                  className={`flex-1 py-2 text-xs font-semibold border-b-2 cursor-pointer ${
+                    activeRightTab === 'requests'
+                      ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                      : 'border-transparent text-slate-500'
+                  }`}
+                >
+                  Requests ({pendingRequests.length})
+                </button>
+              </div>
+            )}
+
+            <div className="flex-1 overflow-y-auto py-3 space-y-1.5">
+              {activeRightTab === 'members' ? (
+                onlineUsers.map((user) => {
+                  const isSelf = user.id === guest?.id;
+                  return (
+                    <button
+                      key={user.id}
+                      type="button"
+                      onClick={() => {
+                        setShowMembersDrawer(false);
+                        openUserProfile(user.id);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-left cursor-pointer"
+                    >
+                      <Avatar name={user.nickname} avatarUrl={user.avatar_url} size="sm" status="online" />
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate flex-1">
+                        {user.nickname} {isSelf && '(You)'}
+                      </span>
+                      {user.is_admin && <Shield size={13} className="text-indigo-600 shrink-0" />}
+                    </button>
+                  );
+                })
+              ) : pendingRequests.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-6">No pending requests.</p>
+              ) : (
+                pendingRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Avatar name={req.guest?.nickname} avatarUrl={req.guest?.avatar_url} size="xs" />
+                      <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                         {req.guest?.nickname}
                       </span>
                     </div>
                     <div className="flex gap-2">
                       <button
+                        type="button"
                         onClick={() => resolveRequest(activeGroupId, req.id, 'approved')}
-                        className="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1"
+                        className="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
                       >
-                        <Check size={10} /> Approve
+                        <Check size={12} /> Approve
                       </button>
                       <button
+                        type="button"
                         onClick={() => resolveRequest(activeGroupId, req.id, 'rejected')}
-                        className="flex-1 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-750 dark:text-slate-300 text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1"
+                        className="flex-1 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer"
                       >
-                        <X size={10} /> Reject
+                        Decline
                       </button>
                     </div>
                   </div>
                 ))
-              ) : (
-                <div className="h-40 flex flex-col items-center justify-center text-slate-400 dark:text-slate-600 space-y-1">
-                  <Clock size={20} className="stroke-1" />
-                  <p className="text-[10px] font-bold">No pending requests.</p>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-12 gap-6 h-[calc(100vh-12rem)] max-w-6xl mx-auto relative">
-
-      {/* Sidebar: Left Panel (Desktop - 3 Cols) */}
-      <div className="hidden md:flex md:col-span-1 lg:col-span-3 flex-col glass-card rounded-3xl overflow-hidden border border-white/20 h-full">
-        
-        {/* Tab Header: Channels / DMs */}
-        <div className="flex border-b border-slate-200/60 dark:border-slate-800/60 bg-white/20 dark:bg-slate-900/20">
-          <button
-            onClick={() => setActiveLeftTab('channels')}
-            className={`flex-1 py-3 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors border-b-2 ${
-              activeLeftTab === 'channels'
-                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-indigo-50/40 dark:bg-indigo-950/20'
-                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
-            }`}
-          >
-            <MessageSquare size={13} /> Channels
-          </button>
-          <button
-            onClick={() => setActiveLeftTab('dms')}
-            className={`flex-1 py-3 text-[11px] font-bold flex items-center justify-center gap-1.5 relative transition-colors border-b-2 ${
-              activeLeftTab === 'dms'
-                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-indigo-50/40 dark:bg-indigo-950/20'
-                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
-            }`}
-          >
-            <MessageCircle size={13} /> Messages
-            {conversations.some((c) => (c.unread_count || 0) > 0) && (
-              <span className="absolute top-2 right-5 w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-            )}
-          </button>
-        </div>
-
-        {/* Channels Tab Content */}
-        {activeLeftTab === 'channels' && (
-          <div className="flex flex-col flex-1 overflow-hidden p-4 space-y-3">
-            <div className="flex justify-between items-center px-1">
-              <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 dark:text-slate-500">Rooms</span>
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className="p-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 cursor-pointer transition-colors"
-                title="Create group chat"
-              >
-                <Plus size={14} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-              {/* Global Channel */}
-              <button
-                onClick={() => { setActiveChatReceiverId(null); handleRoomSelect(null); }}
-                className={`w-full text-left px-4 py-3 rounded-2xl transition-all cursor-pointer flex justify-between items-center ${
-                  activeGroupId === null && !activeChatReceiverId
-                    ? 'bg-indigo-600 text-white font-bold shadow-md shadow-indigo-500/15'
-                    : 'bg-white/40 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-900 border border-slate-200/50 dark:border-slate-800/50 text-slate-700 dark:text-slate-300'
-                }`}
-              >
-                <span className="text-xs truncate">🌎 Global Room</span>
-              </button>
-              {/* User Created Channels */}
-              {groups.map((group) => (
-                <button
-                  key={group.id}
-                  onClick={() => { setActiveChatReceiverId(null); handleRoomSelect(group.id); }}
-                  className={`w-full text-left px-4 py-3 rounded-2xl transition-all cursor-pointer flex justify-between items-center ${
-                    activeGroupId === group.id && !activeChatReceiverId
-                      ? 'bg-indigo-600 text-white font-bold shadow-md shadow-indigo-500/15'
-                      : 'bg-white/40 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-900 border border-slate-200/50 dark:border-slate-800/50 text-slate-700 dark:text-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-xs truncate">💬 {group.name}</span>
-                    {!group.is_member && !group.is_creator && (
-                      group.type === 'protected' ? (
-                        <Lock size={10} className={activeGroupId === group.id ? 'text-white/70' : 'text-slate-400'} />
-                      ) : group.type === 'private' ? (
-                        group.request_status === 'pending' ? (
-                          <Clock size={10} className="text-amber-500 animate-pulse" />
-                        ) : (
-                          <EyeOff size={10} className={activeGroupId === group.id ? 'text-white/70' : 'text-slate-400'} />
-                        )
-                      ) : null
-                    )}
-                  </div>
-                  <span className={`text-[9px] px-1.5 py-0.5 rounded-full shrink-0 ${
-                    activeGroupId === group.id && !activeChatReceiverId ? 'bg-white/20 text-white' : 'bg-slate-200/60 dark:bg-slate-800 text-slate-500'
-                  }`}>
-                    {group.members_count || 1}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* DMs Tab Content */}
-        {activeLeftTab === 'dms' && (
-          <div className="flex flex-col flex-1 overflow-hidden p-4 space-y-3">
-            <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 dark:text-slate-500 px-1">Direct Messages</span>
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-              {conversationsLoading ? (
-                <div className="flex items-center justify-center h-20">
-                  <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-                </div>
-              ) : conversations.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-32 text-slate-400 dark:text-slate-600 space-y-2">
-                  <MessageCircle size={28} className="stroke-1" />
-                  <p className="text-[10px] font-bold text-center">No conversations yet.<br/>Click a user's name to start chatting.</p>
-                </div>
-              ) : (
-                conversations.map((conv) => {
-                  const isActive = activeChatReceiverId === conv.id;
-                  const unread = conv.unread_count || 0;
-                  return (
-                    <button
-                      key={conv.id}
-                      onClick={() => fetchDmMessages(conv.id)}
-                      className={`w-full text-left px-3 py-3 rounded-2xl transition-all cursor-pointer flex items-center gap-3 ${
-                        isActive
-                          ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/15'
-                          : 'bg-white/40 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-900 border border-slate-200/50 dark:border-slate-800/50'
-                      }`}
-                    >
-                      {/* Avatar */}
-                      <div className="w-8 h-8 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-[10px] font-bold uppercase text-slate-500 shrink-0 relative">
-                        {conv.avatar_url ? (
-                          <img src={conv.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-                        ) : (
-                          conv.nickname?.substring(0, 2)
-                        )}
-                        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900" />
-                      </div>
-                      {/* Info */}
-                      <div className="flex-1 min-w-0 text-left">
-                        <p className={`text-xs font-bold truncate ${
-                          isActive ? 'text-white' : 'text-slate-800 dark:text-slate-200'
-                        }`}>{conv.nickname}</p>
-                        {conv.last_message && (
-                          <p className={`text-[10px] truncate mt-0.5 ${
-                            isActive ? 'text-indigo-100' : 'text-slate-400 dark:text-slate-500'
-                          }`}>
-                            {conv.last_message.content || (conv.last_message.media_type === 'image' ? '📷 Photo' : conv.last_message.media_type === 'video' ? '🎥 Video' : '🎤 Voice note')}
-                          </p>
-                        )}
-                      </div>
-                      {/* Unread Badge */}
-                      {unread > 0 && !isActive && (
-                        <span className="w-5 h-5 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center shrink-0 animate-bounce">
-                          {unread > 9 ? '9+' : unread}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })
               )}
             </div>
           </div>
-        )}
-      </div>
-
-      {/* Main Messages Pane (Desktop - 6 Cols, Mobile - Full Width) */}
-      <div className="md:col-span-3 lg:col-span-6 flex flex-col glass-card rounded-3xl overflow-hidden border border-white/20 h-full">
-        {/* Chat Pane Header */}
-        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-white/30 dark:bg-slate-900/30 flex items-center justify-between">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            {/* Mobile Channels Toggle Button */}
-            <button
-              onClick={() => setShowMobileRooms(true)}
-              className="md:hidden p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer transition-colors"
-            >
-              <Menu size={18} />
-            </button>
-
-            {/* Avatar / Icon in Header */}
-            {activeChatReceiverId && activeDmRecipient ? (
-              <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-500 uppercase shrink-0 relative">
-                {activeDmRecipient.avatar_url ? (
-                  <img src={activeDmRecipient.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-                ) : (
-                  activeDmRecipient.nickname?.substring(0, 2)
-                )}
-                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900" />
-              </div>
-            ) : (
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold shrink-0">
-                #
-              </div>
-            )}
-
-            <div className="min-w-0">
-              <h1 className="font-bold text-slate-800 dark:text-slate-100 text-sm truncate max-w-[8rem] sm:max-w-[12rem] md:max-w-[15rem]">
-                {activeRoomName}
-              </h1>
-              <p className="text-slate-500 dark:text-slate-400 text-xs flex items-center gap-1 mt-0.5">
-                {activeChatReceiverId ? (
-                  <><span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" /> Private Chat</>
-                ) : (
-                  <><span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse" /> {onlineUsers.length} online</>
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {/* Voice & Video call buttons — DM mode only */}
-            {activeChatReceiverId && (
-              <>
-                <button
-                  onClick={() => startCall('voice')}
-                  title="Voice Call"
-                  className="w-9 h-9 flex items-center justify-center rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-900/30 cursor-pointer transition-all hover:scale-105"
-                >
-                  <Phone size={16} />
-                </button>
-                <button
-                  onClick={() => startCall('video')}
-                  title="Video Call"
-                  className="w-9 h-9 flex items-center justify-center rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/20 dark:hover:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-900/30 cursor-pointer transition-all hover:scale-105"
-                >
-                  <Video size={16} />
-                </button>
-                <button
-                  onClick={() => { setActiveChatReceiverId(null); setActiveLeftTab('channels'); }}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer transition-colors"
-                >
-                  <ChevronLeft size={14} />
-                  <span className="hidden sm:inline">Back</span>
-                </button>
-              </>
-            )}
-            {/* Mobile/Tablet Members List Toggle Button (only for group/global chats) */}
-            {!activeChatReceiverId && (
-              <button
-                onClick={() => setShowMobileMembers(true)}
-                className="lg:hidden p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer transition-colors"
-              >
-                <Users size={18} />
-              </button>
-            )}
-          </div>
         </div>
+      )}
 
-        {/* Messages Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-          {/* ---- DM Mode ---- */}
-          {activeChatReceiverId ? (
-            dmError ? (
-              <div className="h-full flex flex-col items-center justify-center text-rose-500 space-y-2">
-                <AlertCircle size={40} className="stroke-1 animate-bounce" />
-                <p className="text-sm font-bold">{dmError}</p>
-              </div>
-            ) : dmMessagesLoading ? (
-              <div className="h-full flex items-center justify-center">
-                <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-              </div>
-            ) : dmMessages.length > 0 ? (
-              dmMessages.map((msg) => {
-                const msgAuthor = msg.sender || msg.guest;
-                const isOwn = msgAuthor?.id === guest?.id;
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex items-end gap-2 ${isOwn ? 'justify-end' : 'justify-start'}`}
-                  >
-                    {!isOwn && (
-                      <div className="w-8 h-8 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-xs font-bold text-slate-500 uppercase select-none shrink-0">
-                        {msgAuthor?.avatar_url ? (
-                          <img src={msgAuthor.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-                        ) : (
-                          msgAuthor?.nickname?.substring(0, 2)
-                        )}
-                      </div>
-                    )}
-                    <div className="max-w-[80%] sm:max-w-[70%] space-y-0.5">
-                      {!isOwn && (
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 ml-1.5 block mb-1">
-                          {msgAuthor?.nickname}
-                        </span>
-                      )}
-                      <div
-                        className={`rounded-2xl text-sm break-words relative overflow-hidden ${
-                          isOwn
-                            ? 'bg-indigo-600 text-white rounded-br-none'
-                            : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-100 dark:border-slate-800/40 rounded-bl-none shadow-sm'
-                        } ${msg.media_type === 'image' ? 'p-1.5' : 'px-4 py-2.5'}`}
-                      >
-                        {msg.media_type === 'image' && msg.media_url && (
-                          <div className="relative overflow-hidden rounded-xl max-w-full sm:max-w-sm">
-                            <div
-                              className="absolute inset-0 z-10 select-none bg-transparent cursor-default"
-                              onContextMenu={(e) => e.preventDefault()}
-                              draggable="false"
-                            />
-                            <img
-                              src={msg.media_url}
-                              alt="Shared media"
-                              className="w-full max-h-60 object-cover rounded-xl select-none"
-                              onContextMenu={(e) => e.preventDefault()}
-                              draggable="false"
-                            />
-                          </div>
-                        )}
-                        {msg.media_type === 'video' && msg.media_url && (
-                          <video
-                            src={msg.media_url}
-                            controls
-                            controlsList="nodownload"
-                            onContextMenu={(e) => e.preventDefault()}
-                            className="max-w-full sm:max-w-xs max-h-60 rounded-xl bg-black"
-                            draggable="false"
-                          />
-                        )}
-                        {msg.media_type === 'voice' && msg.media_url && (
-                          <div className="flex items-center gap-2 sm:gap-3 py-1 min-w-[170px] sm:min-w-[200px] max-w-full select-none">
-                            <Volume2 size={16} className={isOwn ? 'text-indigo-200 shrink-0' : 'text-slate-400 shrink-0'} />
-                            <audio
-                              src={msg.media_url}
-                              controls
-                              controlsList="nodownload"
-                              onContextMenu={(e) => e.preventDefault()}
-                              className="w-full h-8"
-                            />
-                          </div>
-                        )}
-                        {msg.content && (
-                          <p className={msg.media_type === 'image' ? 'p-2 pt-1 text-xs' : ''}>
-                            {msg.content}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="h-full flex flex-col items-center justify-center text-slate-400 dark:text-slate-600 space-y-2">
-                <MessageCircle size={40} className="stroke-1" />
-                <p className="text-sm">Start the conversation!</p>
-              </div>
-            )
-          ) : (
-          /* ---- Group / Global Chat Mode ---- */
-            error ? (
-              <div className="h-full flex flex-col items-center justify-center text-rose-500 dark:text-rose-400 space-y-2">
-                <AlertCircle size={40} className="stroke-1 animate-bounce" />
-                <p className="text-sm font-bold">{error}</p>
-              </div>
-            ) : messages.length > 0 ? (
-              messages.map((msg) => {
-                const isOwn = msg.guest?.id === guest?.id;
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex items-end gap-2 ${isOwn ? 'justify-end' : 'justify-start'}`}
-                  >
-                    {!isOwn && (
-                      <div className="w-8 h-8 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-xs font-bold text-slate-500 uppercase select-none shrink-0">
-                        {msg.guest?.avatar_url ? (
-                          <img src={msg.guest.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-                        ) : (
-                          msg.guest?.nickname?.substring(0, 2)
-                        )}
-                      </div>
-                    )}
-                    <div className="max-w-[80%] sm:max-w-[70%] space-y-0.5">
-                      {!isOwn && (
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 ml-1.5 flex items-center gap-1 mb-1">
-                          {msg.guest?.nickname}
-                          {msg.guest?.is_admin && (
-                            <span className="text-indigo-500"><Shield size={10} /></span>
-                          )}
-                        </span>
-                      )}
-                      <div
-                        className={`rounded-2xl text-sm break-words relative overflow-hidden ${
-                          isOwn
-                            ? 'bg-indigo-600 text-white rounded-br-none'
-                            : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-100 dark:border-slate-800/40 rounded-bl-none shadow-sm'
-                        } ${msg.media_type === 'image' ? 'p-1.5' : 'px-4 py-2.5'}`}
-                      >
-                        {msg.media_type === 'image' && msg.media_url && (
-                          <div className="relative overflow-hidden rounded-xl max-w-full sm:max-w-sm">
-                            <div
-                              className="absolute inset-0 z-10 select-none bg-transparent cursor-default"
-                              onContextMenu={(e) => e.preventDefault()}
-                              draggable="false"
-                            />
-                            <img
-                              src={msg.media_url}
-                              alt="Shared media"
-                              className="w-full max-h-60 object-cover rounded-xl select-none"
-                              onContextMenu={(e) => e.preventDefault()}
-                              draggable="false"
-                            />
-                          </div>
-                        )}
-                        {msg.media_type === 'video' && msg.media_url && (
-                          <video
-                            src={msg.media_url}
-                            controls
-                            controlsList="nodownload"
-                            onContextMenu={(e) => e.preventDefault()}
-                            className="max-w-full sm:max-w-xs max-h-60 rounded-xl bg-black"
-                            draggable="false"
-                          />
-                        )}
-                        {msg.media_type === 'voice' && msg.media_url && (
-                          <div className="flex items-center gap-2 sm:gap-3 py-1 min-w-[170px] sm:min-w-[200px] max-w-full select-none">
-                            <Volume2 size={16} className={isOwn ? 'text-indigo-200 shrink-0' : 'text-slate-400 shrink-0'} />
-                            <audio
-                              src={msg.media_url}
-                              controls
-                              controlsList="nodownload"
-                              onContextMenu={(e) => e.preventDefault()}
-                              className="w-full h-8"
-                            />
-                          </div>
-                        )}
-                        {msg.content && (
-                          <p className={msg.media_type === 'image' ? 'p-2 pt-1 text-xs' : ''}>
-                            {msg.content}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            ) : !loading ? (
-              <div className="h-full flex flex-col items-center justify-center text-slate-400 dark:text-slate-600 space-y-2">
-                <MessageSquare size={40} className="stroke-1" />
-                <p className="text-sm">No messages yet. Say hello!</p>
-              </div>
-            ) : null
-          )}
-          <div ref={messagesEndRef} />
-        </div>
-
-        {/* Typing indicators (only for group/global chats) */}
-        {!activeChatReceiverId && (
-          <div className="px-6 h-6 flex items-center text-xs text-slate-500 dark:text-slate-400">
-            <AnimatePresence>
-              {typingList.length > 0 && (
-                <motion.div
-                  initial={{ opacity: 0, y: 5 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 5 }}
-                  className="flex items-center gap-1"
-                >
-                  <span className="font-semibold">{typingList.join(', ')}</span>
-                  <span>{typingList.length === 1 ? 'is' : 'are'} typing...</span>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        )}
-
-        {/* Message Input Panel (with File Previews & Recording layouts) */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-white/30 dark:bg-slate-900/30 space-y-3">
-          
-          {/* File Upload Preview Panel */}
-          {filePreview && (
-            <div className="relative p-2 bg-slate-550/5 dark:bg-slate-900/20 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-center justify-between max-w-xs animate-fade-in">
-              <div className="flex items-center gap-3 overflow-hidden">
-                {fileType === 'video' ? (
-                  <video src={filePreview} className="w-12 h-12 object-cover rounded-lg bg-black" />
-                ) : (
-                  <img src={filePreview} className="w-12 h-12 object-cover rounded-lg bg-slate-100" />
-                )}
-                <div className="text-left overflow-hidden min-w-0">
-                  <p className="text-xs font-bold text-slate-700 dark:text-slate-300 truncate">
-                    {selectedFile?.name}
-                  </p>
-                  <p className="text-[10px] text-slate-400 uppercase font-black">
-                    {fileType}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={clearFileSelection}
-                className="p-1 rounded-full hover:bg-slate-200/50 dark:hover:bg-slate-850 text-slate-450 dark:text-slate-400 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          )}
-
-          {/* Form and Recording Controllers */}
-          {isRecording ? (
-            /* Voice Recording Panel */
-            <div className="flex items-center justify-between bg-rose-500/10 border border-rose-500/20 rounded-2xl py-3 px-4 text-rose-500">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
-                <span className="text-[10px] sm:text-xs font-black uppercase truncate">Recording Voice...</span>
-                <span className="text-xs sm:text-sm font-bold pl-1 shrink-0">{formatTime(recordingSeconds)}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsRecording(false)} // Cancel recording
-                  className="p-2 rounded-xl hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 cursor-pointer text-[10px] sm:text-xs font-bold transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={stopRecording} // Stop and Submit recording
-                  className="px-3 sm:px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] sm:text-xs shadow-md transition-all cursor-pointer"
-                >
-                  Send Note
-                </button>
-              </div>
-            </div>
-          ) : (
-            /* Standard Text Submission Form */
-            <form onSubmit={handleSend} className="flex gap-2 items-center">
-              
-              {/* Media Picker Button */}
-              <input
-                type="file"
-                ref={fileInputRef}
-                accept="image/*,video/*"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={triggerFileSelect}
-                disabled={uploading}
-                className="w-12 h-12 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-850 text-slate-500 dark:text-slate-400 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-              >
-                <Paperclip size={18} />
-              </button>
-
-              {/* Text Input */}
-              <input
-                type="text"
-                value={text}
-                onChange={handleTextChange}
-                placeholder={selectedFile ? "Add caption..." : "Type a message..."}
-                maxLength={500}
-                disabled={uploading}
-                className="flex-1 px-4 py-3 rounded-2xl bg-white/40 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white transition-all text-sm min-w-0"
-              />
-
-              {/* Voice Note Button (only when text field is empty) */}
-              {!text.trim() && !selectedFile && (
-                <button
-                  type="button"
-                  onClick={startRecording}
-                  disabled={uploading}
-                  className="w-12 h-12 rounded-2xl bg-indigo-50/70 hover:bg-indigo-100/80 dark:bg-indigo-950/20 dark:hover:bg-indigo-950/40 text-indigo-650 dark:text-indigo-400 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                >
-                  <Mic size={18} />
-                </button>
-              )}
-
-              {/* Submit Button */}
-              {(text.trim() || selectedFile) && (
-                <button
-                  type="submit"
-                  disabled={uploading}
-                  className="w-12 h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25 transition-all shrink-0 cursor-pointer"
-                >
-                  <Send size={18} />
-                </button>
-              )}
-
-            </form>
-          )}
-
-        </div>
-      </div>
-
-      {/* Sidebar: Online Members Panel (Desktop - 3 Cols) */}
-      <div className="hidden lg:block lg:col-span-3 h-full glass-card rounded-3xl p-5 border border-white/20">
-        {renderRightSidebarContents()}
-      </div>
-
-      {/* Create Group Modal Overlay */}
-      <AnimatePresence>
-        {showCreateModal && (
-          <>
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowCreateModal(false)}
-              className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
-            />
-            <div className="fixed inset-0 z-55 flex items-center justify-center p-4 pointer-events-none">
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="w-full max-w-sm glass-card rounded-3xl p-6 border border-white/20 shadow-2xl pointer-events-auto bg-white dark:bg-slate-900"
-              >
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="font-bold text-slate-800 dark:text-slate-100 text-sm">Create New Group Chat</h3>
-                  <button 
-                    onClick={() => setShowCreateModal(false)}
-                    className="p-1 rounded-lg hover:bg-slate-150 dark:hover:bg-slate-800 text-slate-400"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-                <form onSubmit={handleCreateGroupSubmit} className="space-y-4">
-                  <div className="space-y-1 text-left">
-                    <label className="text-[10px] uppercase font-bold text-slate-450">Group Room Name</label>
-                    <input
-                      type="text"
-                      value={newGroupName}
-                      onChange={(e) => setNewGroupName(e.target.value)}
-                      placeholder="e.g. Vibe Room"
-                      maxLength={30}
-                      required
-                      className="w-full px-4 py-3 rounded-2xl bg-white/40 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white transition-all text-sm font-bold"
-                    />
-                  </div>
-
-                  <div className="space-y-1 text-left">
-                    <label className="text-[10px] uppercase font-bold text-slate-450">Visibility Type</label>
-                    <select
-                      value={newGroupVisibility}
-                      onChange={(e) => {
-                        setNewGroupVisibility(e.target.value);
-                        if (e.target.value !== 'protected') {
-                          setNewGroupPasscode('');
-                        }
-                      }}
-                      className="w-full px-4 py-3 rounded-2xl bg-white/40 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white transition-all text-sm font-bold bg-transparent"
-                    >
-                      <option value="public" className="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300">🌐 Public (Anyone can join)</option>
-                      <option value="protected" className="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300">🔒 Protected (Passcode required)</option>
-                      <option value="private" className="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300">👁️ Private (Creator approval required)</option>
-                    </select>
-                  </div>
-
-                  {newGroupVisibility === 'protected' && (
-                    <div className="space-y-1 text-left animate-fade-in">
-                      <label className="text-[10px] uppercase font-bold text-slate-450">Passcode</label>
-                      <input
-                        type="password"
-                        value={newGroupPasscode}
-                        onChange={(e) => setNewGroupPasscode(e.target.value)}
-                        placeholder="Enter room passcode"
-                        maxLength={20}
-                        required
-                        className="w-full px-4 py-3 rounded-2xl bg-white/40 dark:bg-slate-955/40 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white transition-all text-sm font-bold"
-                      />
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={!newGroupName.trim() || (newGroupVisibility === 'protected' && !newGroupPasscode.trim())}
-                    className="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-lg shadow-indigo-500/20 transition-all cursor-pointer"
-                  >
-                    Create and Enter Room
-                  </button>
-                </form>
-              </motion.div>
-            </div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* Mobile left drawer (Rooms + DMs) */}
-      <AnimatePresence>
-        {showMobileRooms && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowMobileRooms(false)}
-              className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs md:hidden pointer-events-auto"
-            />
-            <motion.div
-              initial={{ x: -300 }}
-              animate={{ x: 0 }}
-              exit={{ x: -300 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed top-0 bottom-0 left-0 z-50 w-72 bg-white dark:bg-slate-950 shadow-2xl flex flex-col md:hidden pointer-events-auto border-r border-slate-200 dark:border-slate-800"
-            >
-              {/* Mobile Drawer Header with Tabs */}
-              <div className="flex border-b border-slate-200 dark:border-slate-800">
-                <button
-                  onClick={() => setActiveLeftTab('channels')}
-                  className={`flex-1 py-4 text-[11px] font-bold flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
-                    activeLeftTab === 'channels'
-                      ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                      : 'border-transparent text-slate-500'
-                  }`}
-                >
-                  <MessageSquare size={13} /> Channels
-                </button>
-                <button
-                  onClick={() => setActiveLeftTab('dms')}
-                  className={`flex-1 py-4 text-[11px] font-bold flex items-center justify-center gap-1.5 border-b-2 relative transition-colors ${
-                    activeLeftTab === 'dms'
-                      ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                      : 'border-transparent text-slate-500'
-                  }`}
-                >
-                  <MessageCircle size={13} /> Messages
-                  {conversations.some((c) => (c.unread_count || 0) > 0) && (
-                    <span className="absolute top-2 right-3 w-2 h-2 rounded-full bg-rose-500" />
-                  )}
-                </button>
-                <button
-                  onClick={() => setShowMobileRooms(false)}
-                  className="px-4 text-slate-400 hover:text-slate-600 cursor-pointer"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              {/* Channels Tab */}
-              {activeLeftTab === 'channels' && (
-                <div className="flex flex-col flex-1 overflow-hidden p-4 space-y-3">
-                  <button
-                    onClick={() => { setShowMobileRooms(false); setShowCreateModal(true); }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/20 dark:hover:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-indigo-100/50 dark:border-indigo-900/10"
-                  >
-                    <Plus size={14} /> Create Room
-                  </button>
-                  <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-                    <button
-                      onClick={() => { setActiveChatReceiverId(null); handleRoomSelect(null); setShowMobileRooms(false); }}
-                      className={`w-full text-left px-4 py-3 rounded-2xl transition-all cursor-pointer flex justify-between items-center ${
-                        activeGroupId === null && !activeChatReceiverId
-                          ? 'bg-indigo-600 text-white font-bold shadow-md'
-                          : 'bg-slate-50 dark:bg-slate-900/40 hover:bg-slate-100 text-slate-700 dark:text-slate-300 border border-slate-200/50 dark:border-slate-800/50'
-                      }`}
-                    >
-                      <span className="text-xs truncate">🌎 Global Room</span>
-                    </button>
-                    {groups.map((group) => (
-                      <button
-                        key={group.id}
-                        onClick={() => { setActiveChatReceiverId(null); handleRoomSelect(group.id); setShowMobileRooms(false); }}
-                        className={`w-full text-left px-4 py-3 rounded-2xl transition-all cursor-pointer flex justify-between items-center ${
-                          activeGroupId === group.id && !activeChatReceiverId
-                            ? 'bg-indigo-600 text-white font-bold shadow-md'
-                            : 'bg-slate-50 dark:bg-slate-900/40 hover:bg-slate-100 text-slate-700 dark:text-slate-300 border border-slate-200/50 dark:border-slate-800/50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-xs truncate">💬 {group.name}</span>
-                          {!group.is_member && !group.is_creator && (
-                            group.type === 'protected' ? (
-                              <Lock size={10} className={activeGroupId === group.id ? 'text-white/70' : 'text-slate-400'} />
-                            ) : group.type === 'private' ? (
-                              group.request_status === 'pending' ? (
-                                <Clock size={10} className="text-amber-500 animate-pulse" />
-                              ) : (
-                                <EyeOff size={10} className={activeGroupId === group.id ? 'text-white/70' : 'text-slate-400'} />
-                              )
-                            ) : null
-                          )}
-                        </div>
-                        <span className={`text-[9px] px-1.5 py-0.5 rounded-full shrink-0 ${
-                          activeGroupId === group.id && !activeChatReceiverId ? 'bg-white/20 text-white' : 'bg-slate-200/60 dark:bg-slate-800 text-slate-500'
-                        }`}>
-                          {group.members_count || 1}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* DMs Tab (mobile drawer) */}
-              {activeLeftTab === 'dms' && (
-                <div className="flex flex-col flex-1 overflow-hidden p-4 space-y-3">
-                  <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 dark:text-slate-500 px-1">Direct Messages</span>
-                  <div className="flex-1 overflow-y-auto space-y-2">
-                    {conversations.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center h-32 text-slate-400 space-y-2">
-                        <MessageCircle size={28} className="stroke-1" />
-                        <p className="text-[10px] font-bold text-center">No conversations yet.</p>
-                      </div>
-                    ) : (
-                      conversations.map((conv) => {
-                        const isActive = activeChatReceiverId === conv.id;
-                        const unread = conv.unread_count || 0;
-                        return (
-                          <button
-                            key={conv.id}
-                            onClick={() => { fetchDmMessages(conv.id); setShowMobileRooms(false); }}
-                            className={`w-full text-left px-3 py-3 rounded-2xl transition-all cursor-pointer flex items-center gap-3 ${
-                              isActive
-                                ? 'bg-indigo-600 text-white shadow-md'
-                                : 'bg-slate-50 dark:bg-slate-900/40 hover:bg-slate-100 text-slate-700 dark:text-slate-300 border border-slate-200/50 dark:border-slate-800/50'
-                            }`}
-                          >
-                            <div className="w-8 h-8 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-[10px] font-bold uppercase text-slate-500 shrink-0">
-                              {conv.avatar_url ? (
-                                <img src={conv.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-                              ) : (
-                                conv.nickname?.substring(0, 2)
-                              )}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className={`text-xs font-bold truncate ${
-                                isActive ? 'text-white' : 'text-slate-800 dark:text-slate-200'
-                              }`}>{conv.nickname}</p>
-                              {conv.last_message && (
-                                <p className={`text-[10px] truncate mt-0.5 ${
-                                  isActive ? 'text-indigo-100' : 'text-slate-400'
-                                }`}>
-                                  {conv.last_message.content || (conv.last_message.media_type === 'image' ? '📷 Photo' : conv.last_message.media_type === 'video' ? '🎥 Video' : '🎤 Voice note')}
-                                </p>
-                              )}
-                            </div>
-                            {unread > 0 && !isActive && (
-                              <span className="w-5 h-5 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center shrink-0">
-                                {unread > 9 ? '9+' : unread}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-              )}
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* Mobile right drawer (Online Members) */}
-      <AnimatePresence>
-        {showMobileMembers && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowMobileMembers(false)}
-              className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs lg:hidden pointer-events-auto"
-            />
-            <motion.div
-              initial={{ x: 300 }}
-              animate={{ x: 0 }}
-              exit={{ x: 300 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed top-0 bottom-0 right-0 z-50 w-72 bg-white dark:bg-slate-955 p-5 shadow-2xl flex flex-col space-y-4 lg:hidden pointer-events-auto border-l border-slate-200 dark:border-slate-850"
-            >
-              <div className="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-900">
-                <h3 className="font-bold text-slate-800 dark:text-slate-200 text-sm flex items-center gap-1.5">
-                  <Users size={16} /> Online Members
-                </h3>
-                <button
-                  onClick={() => setShowMobileMembers(false)}
-                  className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-850 text-slate-400 cursor-pointer"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto min-h-0">
-                {renderRightSidebarContents()}
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* Passcode Modal Overlay */}
-      <AnimatePresence>
-        {showPasscodeModal && (
-          <>
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowPasscodeModal(false)}
-              className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
-            />
-            <div className="fixed inset-0 z-55 flex items-center justify-center p-4 pointer-events-none">
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="w-full max-w-sm glass-card rounded-3xl p-6 border border-white/20 shadow-2xl pointer-events-auto bg-white dark:bg-slate-900"
-              >
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="font-bold text-slate-805 dark:text-slate-100 text-sm flex items-center gap-1.5">
-                    <Lock size={16} className="text-indigo-500" /> Enter Passcode
-                  </h3>
-                  <button 
-                    onClick={() => setShowPasscodeModal(false)}
-                    className="p-1 rounded-lg hover:bg-slate-150 dark:hover:bg-slate-800 text-slate-400"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-                <form onSubmit={handlePasscodeSubmit} className="space-y-4">
-                  <div className="space-y-1 text-left">
-                    <label className="text-[10px] uppercase font-bold text-slate-455">Room Passcode</label>
-                    <input
-                      type="password"
-                      value={passcodeValue}
-                      onChange={(e) => setPasscodeValue(e.target.value)}
-                      placeholder="Enter the passcode to enter"
-                      required
-                      autoFocus
-                      className="w-full px-4 py-3 rounded-2xl bg-white/40 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white transition-all text-sm font-bold"
-                    />
-                    {passcodeError && (
-                      <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
-                        <AlertCircle size={12} /> {passcodeError}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={!passcodeValue.trim()}
-                    className="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-lg shadow-indigo-500/20 transition-all cursor-pointer"
-                  >
-                    Join Group
-                  </button>
-                </form>
-              </motion.div>
-            </div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* Join Request Confirmation Modal */}
-      <AnimatePresence>
-        {showRequestConfirmModal && (
-          <>
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowRequestConfirmModal(false)}
-              className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
-            />
-            <div className="fixed inset-0 z-55 flex items-center justify-center p-4 pointer-events-none">
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="w-full max-w-sm glass-card rounded-3xl p-6 border border-white/20 shadow-2xl pointer-events-auto bg-white dark:bg-slate-900 text-center"
-              >
-                <div className="w-12 h-12 rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-4">
-                  <UserPlus size={24} />
-                </div>
-                <h3 className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-2">Request Access</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
-                  This room is private. You must send a request, and the group creator will need to approve it before you can participate.
-                </p>
-                <div className="flex gap-3">
-                  <button 
-                    onClick={() => setShowRequestConfirmModal(false)}
-                    className="flex-1 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-850 transition-all cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleRequestConfirmSubmit}
-                    className="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-lg shadow-indigo-500/20 transition-all cursor-pointer"
-                  >
-                    Send Request
-                  </button>
-                </div>
-              </motion.div>
-            </div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* ── Voice / Video Call Overlay ─────────────────────── */}
-      <CallOverlay
-        callState={callState}
-        guest={guest}
-        token={token}
-        onEnd={handleCallEnd}
+      {/* Modals */}
+      <CreateRoomModal
+        open={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        name={newGroupName}
+        setName={setNewGroupName}
+        visibility={newGroupVisibility}
+        setVisibility={setNewGroupVisibility}
+        passcode={newGroupPasscode}
+        setPasscode={setNewGroupPasscode}
+        onSubmit={handleCreateGroupSubmit}
       />
 
-      {/* ── Incoming Call Toast ────────────────────────────── */}
+      <InviteModal
+        open={showInviteModal}
+        onClose={() => setShowInviteModal(false)}
+        roomName={activeRoomName}
+        roomId={activeGroupId}
+      />
+
+      <PasscodeModal
+        open={showPasscodeModal}
+        onClose={() => setShowPasscodeModal(false)}
+        value={passcodeValue}
+        setValue={setPasscodeValue}
+        error={passcodeError}
+        onSubmit={handlePasscodeSubmit}
+      />
+
+      <RequestAccessModal
+        open={showRequestConfirmModal}
+        onClose={() => setShowRequestConfirmModal(false)}
+        onConfirm={handleRequestConfirmSubmit}
+      />
+
+      <SearchAndPinnedModal
+        open={searchPinnedModal.open}
+        onClose={() => setSearchPinnedModal({ ...searchPinnedModal, open: false })}
+        mode={searchPinnedModal.mode}
+        messages={currentMessages}
+        pinnedIds={pinnedIds}
+        onJumpToMessage={handleJumpToMessage}
+        onUnpin={(id) => (!isDmMode ? togglePinMessage(id) : null)}
+      />
+
+      {/* Voice / Video Call Overlay */}
+      <CallOverlay callState={callState} guest={guest} token={token} onEnd={handleCallEnd} />
+
       {incomingCall && (
         <IncomingCallToast
           call={incomingCall}
@@ -1663,7 +1438,6 @@ export default function Chat() {
           onDecline={declineIncomingCall}
         />
       )}
-
     </div>
   );
 }

@@ -94,8 +94,8 @@ export default function UserProfileModal() {
           ref={modalRef}
           className="w-full max-w-2xl bg-white dark:bg-slate-950 border border-white/20 rounded-3xl shadow-2xl overflow-hidden relative z-10 flex flex-col max-h-[85vh]"
         >
-          {/* Header Panel with Gradient Background */}
-          <div className="relative bg-gradient-to-r from-indigo-600/80 to-purple-600/80 p-6 flex flex-col md:flex-row items-center gap-5 border-b border-white/10">
+          {/* Header Panel */}
+          <div className="relative bg-indigo-600 p-6 flex flex-col md:flex-row items-center gap-5 border-b border-indigo-700">
             {/* Close Button */}
             <button
               onClick={closeUserProfile}

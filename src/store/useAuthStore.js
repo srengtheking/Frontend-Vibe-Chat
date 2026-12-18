@@ -5,7 +5,12 @@ const useAuthStore = create((set, get) => ({
   token: localStorage.getItem('guest_token') || null,
   guest: JSON.parse(localStorage.getItem('guest_profile')) || null,
   isAuthenticated: !!localStorage.getItem('guest_token'),
-  darkMode: localStorage.getItem('theme') === 'dark',
+  darkMode: (() => {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'dark') return true;
+    if (saved === 'light') return false;
+    return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  })(),
   loading: false,
   error: null,
 
@@ -43,10 +48,10 @@ const useAuthStore = create((set, get) => ({
     try {
       const res = await guestService.register(username, password, nickname, avatarUrl);
       const { token, guest } = res.data;
-      
+
       localStorage.setItem('guest_token', token);
       localStorage.setItem('guest_profile', JSON.stringify(guest));
-      
+
       set({
         token,
         guest,
@@ -67,10 +72,10 @@ const useAuthStore = create((set, get) => ({
     try {
       const res = await guestService.login(username, password);
       const { token, guest } = res.data;
-      
+
       localStorage.setItem('guest_token', token);
       localStorage.setItem('guest_profile', JSON.stringify(guest));
-      
+
       set({
         token,
         guest,
@@ -103,7 +108,7 @@ const useAuthStore = create((set, get) => ({
   promoteToAdmin: async (secretKey) => {
     set({ loading: true, error: null });
     try {
-      const res = await adminService.verifyKey(secretKey);
+      await adminService.verifyKey(secretKey);
       const updatedGuest = { ...get().guest, is_admin: true };
       localStorage.setItem('guest_profile', JSON.stringify(updatedGuest));
       set({ guest: updatedGuest, loading: false });
@@ -127,27 +132,41 @@ const useAuthStore = create((set, get) => ({
   },
 
   initDarkMode: () => {
-    const isDark = get().darkMode || window.matchMedia('(prefers-color-scheme: dark)').matches;
-    if (isDark) {
-      document.documentElement.classList.add('dark');
-      set({ darkMode: true });
+    const saved = localStorage.getItem('theme');
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const applyTheme = (isDark) => {
+      document.documentElement.classList.toggle('dark', isDark);
+      set({ darkMode: isDark });
+    };
+
+    if (saved === 'dark') {
+      applyTheme(true);
+    } else if (saved === 'light') {
+      applyTheme(false);
     } else {
-      document.documentElement.classList.remove('dark');
-      set({ darkMode: false });
+      applyTheme(mediaQuery.matches);
     }
+
+    const handleChange = (e) => {
+      if (!localStorage.getItem('theme')) {
+        applyTheme(e.matches);
+      }
+    };
+    mediaQuery.addEventListener?.('change', handleChange);
+    return () => mediaQuery.removeEventListener?.('change', handleChange);
   },
 
   openUserProfile: async (id) => {
-    set({ 
-      showUserProfileModal: true, 
-      viewedGuestId: id, 
-      viewedGuestProfile: null, 
-      viewedGuestPosts: [], 
+    set({
+      showUserProfileModal: true,
+      viewedGuestId: id,
+      viewedGuestProfile: null,
+      viewedGuestPosts: [],
       viewedGuestPostsPage: 1,
       viewedGuestPostsHasMore: true,
-      viewedGuestLoading: true 
+      viewedGuestLoading: true
     });
-    
+
     try {
       const profileRes = await guestService.getPublicProfile(id);
       set({ viewedGuestProfile: profileRes.data.data });
@@ -165,7 +184,7 @@ const useAuthStore = create((set, get) => ({
       const postsRes = await guestService.getPublicPosts(id, page);
       const newPosts = postsRes.data.data;
       const meta = postsRes.data.meta;
-      
+
       set((state) => ({
         viewedGuestPosts: page === 1 ? newPosts : [...state.viewedGuestPosts, ...newPosts],
         viewedGuestPostsPage: page,
@@ -177,10 +196,10 @@ const useAuthStore = create((set, get) => ({
   },
 
   closeUserProfile: () => {
-    set({ 
-      showUserProfileModal: false, 
-      viewedGuestId: null, 
-      viewedGuestProfile: null, 
+    set({
+      showUserProfileModal: false,
+      viewedGuestId: null,
+      viewedGuestProfile: null,
       viewedGuestPosts: [],
       viewedGuestPostsPage: 1,
       viewedGuestPostsHasMore: true

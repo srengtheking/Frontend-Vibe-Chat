@@ -55,32 +55,48 @@ export const chatService = {
     const query = groupChatId ? `&group_chat_id=${groupChatId}` : '';
     return client.get(`/messages?limit=${limit}${query}`);
   },
-  sendMessage: (content, mediaFile = null, mediaType = null, groupChatId = null) => {
+  sendMessage: (
+    content,
+    mediaFile = null,
+    mediaType = null,
+    groupChatId = null,
+    onUploadProgress = null,
+    extra = {}
+  ) => {
+    const { clientId, replyToId } = extra;
     if (mediaFile) {
       const formData = new FormData();
-      if (content) {
-        formData.append('content', content);
-      }
+      if (content) formData.append('content', content);
+      if (clientId) formData.append('client_id', clientId);
+      if (replyToId) formData.append('reply_to_id', replyToId);
       formData.append('media', mediaFile);
-      if (mediaType) {
-        formData.append('media_type', mediaType);
-      }
-      if (groupChatId) {
-        formData.append('group_chat_id', groupChatId);
-      }
+      if (mediaType) formData.append('media_type', mediaType);
+      if (groupChatId) formData.append('group_chat_id', groupChatId);
+
       return client.post('/messages', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
+        onUploadProgress: onUploadProgress
+          ? (evt) => {
+              if (evt.total) {
+                onUploadProgress(Math.round((evt.loaded * 100) / evt.total));
+              }
+            }
+          : undefined,
       });
     }
 
     const payload = { content };
-    if (groupChatId) {
-      payload.group_chat_id = groupChatId;
-    }
+    if (groupChatId) payload.group_chat_id = groupChatId;
+    if (clientId) payload.client_id = clientId;
+    if (replyToId) payload.reply_to_id = replyToId;
     return client.post('/messages', payload);
   },
+  updateMessage: (id, content) => client.put(`/messages/${id}`, { content }),
+  deleteMessage: (id) => client.delete(`/messages/${id}`),
+  pinMessage: (id) => client.post(`/messages/${id}/pin`),
+  unpinMessage: (id) => client.delete(`/messages/${id}/pin`),
 };
 
 export const groupService = {
@@ -109,7 +125,7 @@ export const adminService = {
 export const directMessageService = {
   getConversations: () => client.get('/direct-messages/conversations'),
   getMessages: (receiverId) => client.get(`/direct-messages/${receiverId}`),
-  sendMessage: (receiverId, content, mediaFile = null, mediaType = null) => {
+  sendMessage: (receiverId, content, mediaFile = null, mediaType = null, onUploadProgress = null) => {
     if (mediaFile) {
       const formData = new FormData();
       formData.append('receiver_id', receiverId);
@@ -124,6 +140,13 @@ export const directMessageService = {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
+        onUploadProgress: onUploadProgress
+          ? (evt) => {
+              if (evt.total) {
+                onUploadProgress(Math.round((evt.loaded * 100) / evt.total));
+              }
+            }
+          : undefined,
       });
     }
 

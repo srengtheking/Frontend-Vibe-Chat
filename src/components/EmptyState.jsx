@@ -1,16 +1,21 @@
-import React from 'react';
-import { HelpCircle } from 'lucide-react';
+import { Inbox } from 'lucide-react';
 
-export default function EmptyState({ title = 'No results found', message = 'There is nothing to display right now.', icon: Icon = HelpCircle }) {
+export default function EmptyState({
+  title = 'Nothing here yet',
+  message = 'There is nothing to display right now.',
+  icon: Icon = Inbox,
+  action,
+}) {
   return (
-    <div className="glass-card rounded-3xl p-10 border border-slate-100 dark:border-slate-800/50 text-center flex flex-col items-center justify-center space-y-4 max-w-lg mx-auto">
-      <div className="w-16 h-16 rounded-2xl bg-indigo-500/5 dark:bg-indigo-500/10 flex items-center justify-center text-indigo-500 dark:text-indigo-400">
-        <Icon size={32} className="stroke-1" />
+    <div className="surface-card rounded-2xl p-8 text-center flex flex-col items-center justify-center space-y-3 max-w-md mx-auto">
+      <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+        <Icon size={24} />
       </div>
       <div className="space-y-1">
-        <h3 className="font-bold text-slate-850 dark:text-slate-200 text-base">{title}</h3>
-        <p className="text-slate-500 dark:text-slate-400 text-sm max-w-xs">{message}</p>
+        <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">{title}</h3>
+        <p className="text-slate-600 dark:text-slate-400 text-sm">{message}</p>
       </div>
+      {action && <div className="pt-1">{action}</div>}
     </div>
   );
 }
