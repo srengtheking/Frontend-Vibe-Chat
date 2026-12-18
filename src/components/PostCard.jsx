@@ -4,6 +4,8 @@ import { Heart, MessageSquare, Edit3, Trash2, Shield, MoreHorizontal, Check, X, 
 import useAuthStore from '../store/useAuthStore';
 import usePostStore from '../store/usePostStore';
 import CommentList from './CommentList';
+import Avatar from './Avatar';
+import { timeAgo, fullDate } from '../utils/timeAgo';
 
 export default function PostCard({ post, defaultShowComments = false }) {
   const { guest, openUserProfile } = useAuthStore();
@@ -43,8 +45,8 @@ export default function PostCard({ post, defaultShowComments = false }) {
 
   const handleShare = async () => {
     const shareUrl = `${window.location.origin}/posts/${post.id}`;
-    const shareTitle = `Post by ${post.guest?.nickname || 'Anonymous'} | PrinceTufu Social`;
-    const shareText = post.content ? post.content.substring(0, 100) : 'Check out this post on PrinceTufu Social!';
+    const shareTitle = `Post by ${post.guest?.nickname || 'Anonymous'} | VibeChat`;
+    const shareText = post.content ? post.content.substring(0, 100) : 'Check out this post on VibeChat!';
 
     if (navigator.share) {
       try {
@@ -93,36 +95,38 @@ export default function PostCard({ post, defaultShowComments = false }) {
   return (
     <motion.div
       layout
-      className="glass-card rounded-3xl p-5 border border-slate-100 dark:border-slate-800/50 shadow-sm relative"
+      className="surface-card rounded-2xl p-5 relative"
     >
       {/* Card Header */}
       <div className="flex justify-between items-start">
         <div className="flex items-center gap-3">
-          <div 
+          <button
+            type="button"
             onClick={() => post.guest?.id && openUserProfile(post.guest.id)}
-            className="w-10 h-10 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-850 flex items-center justify-center text-slate-600 dark:text-slate-300 font-bold uppercase select-none shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+            aria-label={`View ${post.guest?.nickname || 'guest'} profile`}
+            className="rounded-xl cursor-pointer hover:opacity-80 transition-opacity"
           >
-            {post.guest?.avatar_url ? (
-              <img src={post.guest.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-            ) : (
-              post.guest?.nickname?.substring(0, 2) || 'G'
-            )}
-          </div>
+            <Avatar name={post.guest?.nickname} avatarUrl={post.guest?.avatar_url} size="md" />
+          </button>
           <div>
             <h4 
               onClick={() => post.guest?.id && openUserProfile(post.guest.id)}
-              className="font-bold text-slate-800 dark:text-slate-200 text-sm flex items-center gap-1.5 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+              className="font-bold text-[var(--text-primary)] text-sm flex items-center gap-1.5 cursor-pointer hover:text-[var(--accent-text)] transition-colors"
             >
               {post.guest?.nickname || 'Anonymous Guest'}
               {post.guest?.is_admin && (
-                <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-550/20 text-indigo-600 dark:text-indigo-400">
+                <span className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-subtle)] text-[var(--accent-text)]">
                   <Shield size={10} /> Staff
                 </span>
               )}
             </h4>
-            <span className="text-[10px] text-slate-400 dark:text-slate-500">
-              {new Date(post.created_at).toLocaleDateString()}
-            </span>
+            <time
+              dateTime={post.created_at}
+              title={fullDate(post.created_at)}
+              className="text-xs text-[var(--text-muted)]"
+            >
+              {timeAgo(post.created_at)}
+            </time>
           </div>
         </div>
 
@@ -131,25 +135,27 @@ export default function PostCard({ post, defaultShowComments = false }) {
           <div className="relative">
             <button
               onClick={() => setShowMenu(!showMenu)}
-              className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-900 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              aria-label="Post options"
+              aria-expanded={showMenu}
+              className="w-10 h-10 flex items-center justify-center hover:bg-[var(--bg-hover)] rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <MoreHorizontal size={16} />
             </button>
             {showMenu && (
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setShowMenu(false)} />
-                <div className="absolute right-0 mt-1 w-36 glass rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden z-20 py-1">
+                <div className="absolute right-0 mt-1 w-40 surface-elevated rounded-xl overflow-hidden z-20 py-1">
                   {isOwner && (
                     <button
                       onClick={() => { setIsEditing(true); setShowMenu(false); }}
-                      className="w-full px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 flex items-center gap-2 transition-colors cursor-pointer"
+                      className="w-full px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 transition-colors cursor-pointer"
                     >
                       <Edit3 size={14} /> Edit Status
                     </button>
                   )}
                   <button
                     onClick={() => { handleDelete(); setShowMenu(false); }}
-                    className="w-full px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50/50 dark:hover:bg-rose-950/20 flex items-center gap-2 transition-colors cursor-pointer"
+                    className="w-full px-4 py-2.5 text-sm font-semibold text-[var(--error)] hover:bg-[var(--error-subtle)] flex items-center gap-2 transition-colors cursor-pointer"
                   >
                     <Trash2 size={14} /> Delete
                   </button>
@@ -169,21 +175,23 @@ export default function PostCard({ post, defaultShowComments = false }) {
               onChange={(e) => setEditContent(e.target.value)}
               maxLength={1000}
               required
-              className="w-full px-4 py-3 rounded-2xl bg-white/40 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white transition-all text-sm resize-none"
+              className="w-full px-4 py-3 rounded-2xl input-base resize-none rounded-2xl"
               rows={3}
             />
             <div className="flex gap-2 justify-end">
               <button
                 type="button"
                 onClick={() => setIsEditing(false)}
-                className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-500 dark:text-slate-400 cursor-pointer"
+                aria-label="Cancel edit"
+                className="w-10 h-10 rounded-xl border border-[var(--border-strong)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] flex items-center justify-center cursor-pointer"
               >
-                <X size={14} />
+                <X size={16} aria-hidden="true" />
               </button>
               <button
                 type="submit"
                 disabled={loading || !editContent.trim()}
-                className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center cursor-pointer"
+                aria-label="Save edit"
+                className="w-10 h-10 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white flex items-center justify-center cursor-pointer disabled:opacity-50"
               >
                 <Check size={14} />
               </button>
@@ -192,12 +200,12 @@ export default function PostCard({ post, defaultShowComments = false }) {
         ) : (
           <div className="space-y-3">
             {post.content && (
-              <p className="text-slate-700 dark:text-slate-350 text-sm break-words leading-relaxed whitespace-pre-wrap">
+              <p className="text-[var(--text-primary)] text-base break-words leading-relaxed whitespace-pre-wrap">
                 {post.content}
               </p>
             )}
             {post.media_url && (
-              <div className="rounded-2xl overflow-hidden border border-slate-100 dark:border-slate-800 bg-slate-100/30 dark:bg-slate-900/10 max-h-[30rem] flex items-center justify-center">
+              <div className="rounded-xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]">
                 {post.media_type === 'video' ? (
                   <video 
                     src={post.media_url} 
@@ -208,7 +216,8 @@ export default function PostCard({ post, defaultShowComments = false }) {
                   <img 
                     src={post.media_url} 
                     alt="Status media attachment" 
-                    className="w-full max-h-[30rem] object-contain bg-slate-900/5 dark:bg-black/5" 
+                    loading="lazy"
+                    className="w-full max-h-[32rem] object-cover" 
                   />
                 )}
               </div>
@@ -218,39 +227,44 @@ export default function PostCard({ post, defaultShowComments = false }) {
       </div>
 
       {/* Card Footer Actions */}
-      <div className="flex gap-6 mt-5 pt-3 border-t border-slate-100 dark:border-slate-800/40">
+      <div className="flex items-center gap-2 mt-4 pt-3 border-t border-[var(--border-subtle)]">
         {/* Like Button */}
         <button
           onClick={handleLike}
-          className={`flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+          aria-label={post.is_liked ? 'Unlike post' : 'Like post'}
+          aria-pressed={!!post.is_liked}
+          className={`flex items-center gap-2 min-h-10 px-3 -ml-1 rounded-xl hover:bg-[var(--bg-hover)] text-sm font-semibold transition-colors cursor-pointer ${
             post.is_liked
-              ? 'text-rose-500'
-              : 'text-slate-500 hover:text-rose-500'
+              ? 'text-[var(--error)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--error)]'
           }`}
         >
-          <Heart size={16} className={post.is_liked ? 'fill-rose-500' : ''} />
+          <Heart size={18} aria-hidden="true" className={post.is_liked ? 'fill-current' : ''} />
           <span>{post.likes_count}</span>
         </button>
 
         {/* Comment toggle button */}
         <button
           onClick={() => setShowComments(!showComments)}
-          className={`flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+          aria-label="Toggle comments"
+          aria-expanded={showComments}
+          className={`flex items-center gap-2 min-h-10 px-3 -ml-1 rounded-xl hover:bg-[var(--bg-hover)] text-sm font-semibold transition-colors cursor-pointer ${
             showComments
-              ? 'text-indigo-600 dark:text-indigo-400'
-              : 'text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400'
+              ? 'text-[var(--accent-text)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--accent-text)]'
           }`}
         >
-          <MessageSquare size={16} />
+          <MessageSquare size={18} aria-hidden="true" />
           <span>{post.comments_count}</span>
         </button>
 
         {/* Share Button */}
         <button
           onClick={handleShare}
-          className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-emerald-500 transition-colors cursor-pointer ml-auto"
+          aria-label="Share post"
+          className="flex items-center gap-2 min-h-10 px-3 -ml-1 rounded-xl hover:bg-[var(--bg-hover)] text-sm font-semibold transition-colors cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-auto"
         >
-          <Share2 size={16} />
+          <Share2 size={18} aria-hidden="true" />
           <span>Share</span>
         </button>
       </div>
@@ -264,7 +278,7 @@ export default function PostCard({ post, defaultShowComments = false }) {
             exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden"
           >
-            <div className="mt-5 pt-5 border-t border-slate-100 dark:border-slate-800/40">
+            <div className="mt-5 pt-5 border-t border-[var(--border-subtle)]">
               <CommentList postId={post.id} />
             </div>
           </motion.div>

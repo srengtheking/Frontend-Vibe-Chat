@@ -27,20 +27,23 @@ export default function SearchBar() {
 
   return (
     <div className="relative">
-      <Search size={18} className="absolute left-4 top-3.5 text-slate-400 dark:text-slate-600" />
+      <Search size={18} aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
       <input
-        type="text"
+        type="search"
+        aria-label="Search posts or nicknames"
         value={localValue}
         onChange={(e) => setLocalValue(e.target.value)}
-        placeholder="Search posts or nicknames..."
-        className="w-full pl-12 pr-10 py-3 rounded-2xl bg-white/40 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white transition-all text-sm shadow-sm"
+        placeholder="Search posts or nicknames"
+        className="input-base pl-12 pr-12 py-3 rounded-2xl text-base placeholder:text-[var(--text-muted)] [&::-webkit-search-cancel-button]:hidden"
       />
       {localValue && (
         <button
+          type="button"
           onClick={handleClear}
-          className="absolute right-4 top-3.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+          aria-label="Clear search"
+          className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
         >
-          <X size={16} />
+          <X size={16} aria-hidden="true" />
         </button>
       )}
     </div>
