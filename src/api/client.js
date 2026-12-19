@@ -1,13 +1,12 @@
 import axios from 'axios';
 
-// const API_URL = import.meta.env.VITE_API_URL || 'https://vibechat-service.onrender.com/api';
 const API_URL = import.meta.env.VITE_API_URL || 'https://vibechat-service.onrender.com/api';
 
 const client = axios.create({
   baseURL: API_URL,
   headers: {
     'Content-Type': 'application/json',
-    'Accept': 'application/json',
+    Accept: 'application/json',
   },
 });
 
@@ -22,7 +21,7 @@ client.interceptors.request.use(
   },
   (error) => {
     return Promise.reject(error);
-  }
+  },
 );
 
 // Response interceptor to handle unauthorized access
@@ -35,7 +34,7 @@ client.interceptors.response.use(
       localStorage.removeItem('guest_profile');
     }
     return Promise.reject(error);
-  }
+  },
 );
 
 export default client;

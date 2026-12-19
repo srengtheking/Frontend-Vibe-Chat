@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Shield, Users, MessageSquare, Heart, FileText, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -33,12 +33,12 @@ export default function AdminDashboard() {
 
   if (error) {
     return (
-      <div className="glass-card rounded-3xl p-6 text-center max-w-md mx-auto space-y-4">
+      <div className="surface-card rounded-3xl p-6 text-center max-w-md mx-auto space-y-4">
         <Shield size={40} className="text-rose-500 mx-auto" />
         <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Access Denied</h2>
         <p className="text-slate-500 dark:text-slate-400 text-sm">{error}</p>
-        <Link 
-          to="/profile" 
+        <Link
+          to="/profile"
           className="inline-block px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 transition-all"
         >
           Go to Profile
@@ -48,10 +48,34 @@ export default function AdminDashboard() {
   }
 
   const statCards = [
-    { title: 'Total Guests', value: stats?.total_guests, icon: Users, color: 'text-indigo-500', bg: 'bg-indigo-500/10' },
-    { title: 'Total Posts', value: stats?.total_posts, icon: FileText, color: 'text-sky-500', bg: 'bg-sky-500/10' },
-    { title: 'Total Comments', value: stats?.total_comments, icon: MessageSquare, color: 'text-purple-500', bg: 'bg-purple-500/10' },
-    { title: 'Total Likes', value: stats?.total_likes, icon: Heart, color: 'text-rose-500', bg: 'bg-rose-500/10' },
+    {
+      title: 'Total Guests',
+      value: stats?.total_guests,
+      icon: Users,
+      color: 'text-indigo-500',
+      bg: 'bg-indigo-500/10',
+    },
+    {
+      title: 'Total Posts',
+      value: stats?.total_posts,
+      icon: FileText,
+      color: 'text-sky-500',
+      bg: 'bg-sky-500/10',
+    },
+    {
+      title: 'Total Comments',
+      value: stats?.total_comments,
+      icon: MessageSquare,
+      color: 'text-purple-500',
+      bg: 'bg-purple-500/10',
+    },
+    {
+      title: 'Total Likes',
+      value: stats?.total_likes,
+      icon: Heart,
+      color: 'text-rose-500',
+      bg: 'bg-rose-500/10',
+    },
   ];
 
   return (
@@ -80,7 +104,7 @@ export default function AdminDashboard() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.05 }}
-            className="glass-card rounded-2xl p-5 space-y-3"
+            className="surface-card rounded-2xl p-5 space-y-3"
           >
             <div className={`w-10 h-10 rounded-xl ${stat.bg} ${stat.color} flex items-center justify-center`}>
               <stat.icon size={20} />
@@ -96,7 +120,7 @@ export default function AdminDashboard() {
       {/* Quick Links / Actions */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Manage Posts Card */}
-        <div className="glass-card rounded-3xl p-6 space-y-4 flex flex-col justify-between">
+        <div className="surface-card rounded-3xl p-6 space-y-4 flex flex-col justify-between">
           <div className="space-y-2">
             <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Post Moderation</h2>
             <p className="text-slate-500 dark:text-slate-400 text-sm">
@@ -112,7 +136,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Manage Comments Card */}
-        <div className="glass-card rounded-3xl p-6 space-y-4 flex flex-col justify-between">
+        <div className="surface-card rounded-3xl p-6 space-y-4 flex flex-col justify-between">
           <div className="space-y-2">
             <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Comment Moderation</h2>
             <p className="text-slate-500 dark:text-slate-400 text-sm">

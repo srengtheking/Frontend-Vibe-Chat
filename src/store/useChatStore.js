@@ -1,3 +1,4 @@
+import client from '../api/client';
 import { create } from 'zustand';
 import { chatService, groupService } from '../services/api';
 import {
@@ -35,10 +36,18 @@ const useChatStore = create((set, get) => ({
   replyingTo: null,
   editingMessage: null,
 
-  toggleNotificationsMuted: () => {
+  toggleNotificationsMuted: async () => {
     const next = !get().notificationsMuted;
-    localStorage.setItem('vibechat_muted', String(next));
-    set({ notificationsMuted: next });
+    try {
+      await client.put('/notifications/settings', { messages: !next });
+      set({ notificationsMuted: next });
+    } catch {
+      window.dispatchEvent(
+        new CustomEvent('app-toast', {
+          detail: { type: 'error', message: 'Unable to save message preferences' },
+        }),
+      );
+    }
   },
 
   incrementUnreadTotal: () => set((state) => ({ unreadTotal: state.unreadTotal + 1 })),
@@ -150,7 +159,9 @@ const useChatStore = create((set, get) => ({
           _retryPayload: {
             content: q.content,
             mediaFile: q.mediaBlob
-              ? new File([q.mediaBlob], q.mediaName || 'attachment', { type: q.mediaMime || 'application/octet-stream' })
+              ? new File([q.mediaBlob], q.mediaName || 'attachment', {
+                  type: q.mediaMime || 'application/octet-stream',
+                })
               : null,
             mediaType: q.media_type,
             replyTo: q.reply_to,
@@ -164,7 +175,14 @@ const useChatStore = create((set, get) => ({
     }
   },
 
-  sendMessage: async (content, mediaFile = null, mediaType = null, guest = null, replyTo = null, existingClientId = null) => {
+  sendMessage: async (
+    content,
+    mediaFile = null,
+    mediaType = null,
+    guest = null,
+    replyTo = null,
+    existingClientId = null,
+  ) => {
     const { activeGroupId } = get();
     const clientId = existingClientId || generateClientId();
     const replyPreview = buildReplyPreview(replyTo);
@@ -205,7 +223,9 @@ const useChatStore = create((set, get) => ({
       media_type: mediaType || null,
       reply_to_id: replyTo?.id || null,
       reply_to: replyPreview,
-      guest: guest ? { id: guest.id, nickname: guest.nickname, avatar_url: guest.avatar_url, is_admin: guest.is_admin } : null,
+      guest: guest
+        ? { id: guest.id, nickname: guest.nickname, avatar_url: guest.avatar_url, is_admin: guest.is_admin }
+        : null,
       created_at: optimisticMsg.created_at,
     };
 
@@ -221,7 +241,7 @@ const useChatStore = create((set, get) => ({
         mediaType,
         activeGroupId,
         (pct) => set({ uploadProgress: pct }),
-        { clientId, replyToId: replyTo?.id }
+        { clientId, replyToId: replyTo?.id },
       );
       await removeQueuedMessage(clientId);
 
@@ -232,9 +252,7 @@ const useChatStore = create((set, get) => ({
       };
 
       set((state) => {
-        const withoutTemp = state.messages.filter(
-          (m) => m.client_id !== clientId && m.id !== clientId
-        );
+        const withoutTemp = state.messages.filter((m) => m.client_id !== clientId && m.id !== clientId);
         const alreadyExists = withoutTemp.some((m) => m.id === serverMsg.id);
         return {
           messages: alreadyExists
@@ -249,19 +267,21 @@ const useChatStore = create((set, get) => ({
       if (!err.response) {
         await enqueueMessage(queueRecord);
         set((state) => ({
-          messages: state.messages.map((m) =>
-            m.client_id === clientId ? { ...m, status: 'queued' } : m
-          ),
+          messages: state.messages.map((m) => (m.client_id === clientId ? { ...m, status: 'queued' } : m)),
           uploadProgress: null,
         }));
         return false;
       }
 
       const errors = err.response?.data?.errors;
-      const errMsg = errors?.content?.[0] || errors?.media?.[0] || err.response?.data?.message || 'Failed to send message.';
+      const errMsg =
+        errors?.content?.[0] ||
+        errors?.media?.[0] ||
+        err.response?.data?.message ||
+        'Failed to send message.';
       set((state) => ({
         messages: state.messages.map((m) =>
-          m.client_id === clientId ? { ...m, status: 'failed', _error: errMsg } : m
+          m.client_id === clientId ? { ...m, status: 'failed', _error: errMsg } : m,
         ),
         uploadProgress: null,
       }));
@@ -277,7 +297,7 @@ const useChatStore = create((set, get) => ({
     for (const item of roomItems) {
       set((state) => ({
         messages: state.messages.map((m) =>
-          m.client_id === item.client_id ? { ...m, status: 'sending' } : m
+          m.client_id === item.client_id ? { ...m, status: 'sending' } : m,
         ),
       }));
 
@@ -294,14 +314,14 @@ const useChatStore = create((set, get) => ({
           item.media_type,
           item.group_chat_id,
           null,
-          { clientId: item.client_id, replyToId: item.reply_to_id }
+          { clientId: item.client_id, replyToId: item.reply_to_id },
         );
         await removeQueuedMessage(item.client_id);
 
         const serverMsg = { ...res.data.data, status: 'sent', media_name: item.mediaName };
         set((state) => {
           const withoutTemp = state.messages.filter(
-            (m) => m.client_id !== item.client_id && m.id !== item.client_id
+            (m) => m.client_id !== item.client_id && m.id !== item.client_id,
           );
           const exists = withoutTemp.some((m) => m.id === serverMsg.id);
           return {
@@ -312,7 +332,7 @@ const useChatStore = create((set, get) => ({
         if (!err.response) {
           set((state) => ({
             messages: state.messages.map((m) =>
-              m.client_id === item.client_id ? { ...m, status: 'queued' } : m
+              m.client_id === item.client_id ? { ...m, status: 'queued' } : m,
             ),
           }));
           break;
@@ -322,7 +342,7 @@ const useChatStore = create((set, get) => ({
             messages: state.messages.map((m) =>
               m.client_id === item.client_id
                 ? { ...m, status: 'failed', _error: err.response?.data?.message || 'Failed to send' }
-                : m
+                : m,
             ),
           }));
         }
@@ -355,7 +375,7 @@ const useChatStore = create((set, get) => ({
     const optimisticEditedAt = new Date().toISOString();
     set((state) => ({
       messages: state.messages.map((m) =>
-        m.id === msgId ? { ...m, content: newContent, edited_at: optimisticEditedAt } : m
+        m.id === msgId ? { ...m, content: newContent, edited_at: optimisticEditedAt } : m,
       ),
     }));
 
@@ -412,9 +432,7 @@ const useChatStore = create((set, get) => ({
   applyMessageEdit: (msgId, newContent, editedAt = null) => {
     set((state) => ({
       messages: state.messages.map((m) =>
-        m.id === msgId
-          ? { ...m, content: newContent, edited_at: editedAt || new Date().toISOString() }
-          : m
+        m.id === msgId ? { ...m, content: newContent, edited_at: editedAt || new Date().toISOString() } : m,
       ),
     }));
   },
@@ -426,16 +444,14 @@ const useChatStore = create((set, get) => ({
         .map((m) =>
           m.reply_to?.id === msgId
             ? { ...m, reply_to: { id: msgId, deleted: true, author: null, preview: 'Message deleted' } }
-            : m
+            : m,
         ),
     }));
   },
 
   applyMessagePin: (msgId, pinnedAt) => {
     set((state) => ({
-      messages: state.messages.map((m) =>
-        m.id === msgId ? { ...m, pinned_at: pinnedAt } : m
-      ),
+      messages: state.messages.map((m) => (m.id === msgId ? { ...m, pinned_at: pinnedAt } : m)),
     }));
   },
 
@@ -448,7 +464,7 @@ const useChatStore = create((set, get) => ({
       }
 
       const existingIdx = state.messages.findIndex(
-        (m) => m.id === message.id || (message.client_id && m.client_id === message.client_id)
+        (m) => m.id === message.id || (message.client_id && m.client_id === message.client_id),
       );
       if (existingIdx !== -1) {
         const next = [...state.messages];

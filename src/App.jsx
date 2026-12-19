@@ -4,13 +4,13 @@ import { MessageSquare, AlertCircle, Check } from 'lucide-react';
 
 // Eager Pages
 import Home from './pages/Home';
-import Chat from './pages/Chat';
-import Trending from './pages/Trending';
-import Profile from './pages/Profile';
+const Chat = lazy(() => import('./pages/Chat'));
+const Trending = lazy(() => import('./pages/Trending'));
+const Profile = lazy(() => import('./pages/Profile'));
 
 // Lazy Pages (Route-level code splitting)
-const Settings=lazy(()=>import('./pages/Settings'))
-const Notifications=lazy(()=>import('./pages/Notifications'))
+const Settings = lazy(() => import('./pages/Settings'));
+import Notifications from './pages/Notifications';
 const PostDetails = lazy(() => import('./pages/PostDetails'));
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
@@ -43,15 +43,7 @@ function RouteFallback() {
 }
 
 export default function App() {
-  const {
-    isAuthenticated,
-    register,
-    login,
-    initAuth,
-    initDarkMode,
-    error,
-    setError,
-  } = useAuthStore();
+  const { isAuthenticated, register, login, initAuth, initDarkMode, error, setError } = useAuthStore();
 
   const [authMode, setAuthMode] = useState('login');
   const [username, setUsername] = useState('');
@@ -86,7 +78,10 @@ export default function App() {
   };
 
   if (!isAuthenticated) {
-    const previewName = authMode === 'register' ? (nickname.trim() || username.trim() || 'VibeChat') : (username.trim() || 'VibeChat');
+    const previewName =
+      authMode === 'register'
+        ? nickname.trim() || username.trim() || 'VibeChat'
+        : username.trim() || 'VibeChat';
 
     return (
       <div className="min-h-[100dvh] bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-4 transition-colors duration-150">
@@ -107,9 +102,7 @@ export default function App() {
             </div>
 
             <div className="space-y-1">
-              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50 tracking-tight">
-                VibeChat
-              </h1>
+              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50 tracking-tight">VibeChat</h1>
               <p className="text-slate-600 dark:text-slate-400 text-sm">
                 {authMode === 'register'
                   ? 'Pick a username and avatar color to start chatting.'
@@ -127,11 +120,15 @@ export default function App() {
                 type="button"
                 role="tab"
                 aria-selected={authMode === 'login'}
-                onClick={() => { setAuthMode('login'); setError(null); }}
-                className={`py-2 px-4 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${authMode === 'login'
+                onClick={() => {
+                  setAuthMode('login');
+                  setError(null);
+                }}
+                className={`py-2 px-4 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+                  authMode === 'login'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
+                }`}
               >
                 Sign In
               </button>
@@ -139,11 +136,15 @@ export default function App() {
                 type="button"
                 role="tab"
                 aria-selected={authMode === 'register'}
-                onClick={() => { setAuthMode('register'); setError(null); }}
-                className={`py-2 px-4 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${authMode === 'register'
+                onClick={() => {
+                  setAuthMode('register');
+                  setError(null);
+                }}
+                className={`py-2 px-4 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+                  authMode === 'register'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
+                }`}
               >
                 Create Account
               </button>
@@ -151,7 +152,10 @@ export default function App() {
 
             <form onSubmit={handleSubmit} className="space-y-4 pt-1 text-left">
               <div className="space-y-1.5">
-                <label htmlFor="auth-username" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                <label
+                  htmlFor="auth-username"
+                  className="text-xs font-semibold text-slate-700 dark:text-slate-300 block"
+                >
                   Username
                 </label>
                 <input
@@ -168,7 +172,10 @@ export default function App() {
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="auth-password" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                <label
+                  htmlFor="auth-password"
+                  className="text-xs font-semibold text-slate-700 dark:text-slate-300 block"
+                >
                   Password
                 </label>
                 <input
@@ -186,7 +193,10 @@ export default function App() {
               {authMode === 'register' && (
                 <div className="space-y-4 pt-1">
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-nickname" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                    <label
+                      htmlFor="auth-nickname"
+                      className="text-xs font-semibold text-slate-700 dark:text-slate-300 block"
+                    >
                       Display Name
                     </label>
                     <input
@@ -204,7 +214,11 @@ export default function App() {
                     <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
                       Avatar Color
                     </span>
-                    <div className="grid grid-cols-8 gap-2" role="radiogroup" aria-label="Choose avatar color">
+                    <div
+                      className="grid grid-cols-8 gap-2"
+                      role="radiogroup"
+                      aria-label="Choose avatar color"
+                    >
                       {AVATAR_COLORS.map((color) => {
                         const selected = avatarColor === color.hex;
                         return (
@@ -216,8 +230,11 @@ export default function App() {
                             aria-label={color.label}
                             onClick={() => setAvatarColor(color.hex)}
                             style={{ backgroundColor: color.hex }}
-                            className={`w-9 h-9 rounded-lg flex items-center justify-center text-white transition-transform cursor-pointer ${selected ? 'ring-2 ring-offset-2 ring-indigo-600 dark:ring-offset-slate-900 scale-105' : 'opacity-85 hover:opacity-100'
-                              }`}
+                            className={`w-9 h-9 rounded-lg flex items-center justify-center text-white transition-transform cursor-pointer ${
+                              selected
+                                ? 'ring-2 ring-offset-2 ring-indigo-600 dark:ring-offset-slate-900 scale-105'
+                                : 'opacity-85 hover:opacity-100'
+                            }`}
                           >
                             {selected && <Check size={16} />}
                           </button>
@@ -261,7 +278,9 @@ export default function App() {
             <Route path="trending" element={<Trending />} />
             <Route path="chat" element={<Chat />} />
             <Route path="profile" element={<Profile />} />
-            <Route path="settings" element={<Settings/>}/><Route path="notifications" element={<Notifications/>}/><Route path="posts/:id" element={<PostDetails />} />
+            <Route path="settings" element={<Settings />} />
+            <Route path="notifications" element={<Notifications />} />
+            <Route path="posts/:id" element={<PostDetails />} />
           </Route>
 
           <Route path="/admin" element={<AdminLayout />}>

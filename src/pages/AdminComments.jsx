@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Shield, Search, Trash2, ChevronLeft, ChevronRight, MessageSquare, AlertCircle } from 'lucide-react';
+import { Shield, Search, Trash2, ChevronLeft, ChevronRight, AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { adminService, commentService } from '../services/api';
 
@@ -27,8 +27,9 @@ export default function AdminComments() {
   };
 
   useEffect(() => {
-    loadComments(page, search);
-  }, [page]);
+    const timer = setTimeout(() => loadComments(page, search), 300);
+    return () => clearTimeout(timer);
+  }, [page, search]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -42,7 +43,7 @@ export default function AdminComments() {
     try {
       await commentService.delete(id);
       setComments(comments.filter((comment) => comment.id !== id));
-    } catch (err) {
+    } catch {
       alert('Failed to delete comment.');
     } finally {
       setDeletingId(null);
@@ -62,8 +63,8 @@ export default function AdminComments() {
           <Shield className="text-indigo-600 dark:text-indigo-400" size={24} />
           <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">Comment Moderation</h1>
         </div>
-        <Link 
-          to="/admin" 
+        <Link
+          to="/admin"
           className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-400 transition-all"
         >
           Back to Dashboard
@@ -98,9 +99,9 @@ export default function AdminComments() {
           </div>
         ) : comments.length > 0 ? (
           comments.map((comment) => (
-            <div 
+            <div
               key={comment.id}
-              className="glass-card rounded-2xl p-5 border border-slate-100 dark:border-slate-800/50 flex justify-between gap-4 items-start animate-fade-in"
+              className="surface-card rounded-2xl p-5 border border-slate-100 dark:border-slate-800/50 flex justify-between gap-4 items-start animate-fade-in"
             >
               <div className="space-y-2 flex-1 min-w-0">
                 <div className="flex items-center gap-2">
@@ -111,11 +112,12 @@ export default function AdminComments() {
                     ID: {comment.id} • Post ID: {comment.post_id}
                   </span>
                 </div>
-                
+
                 {/* Related post link */}
                 {comment.post && (
                   <div className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800/30 text-xs text-slate-500 max-w-lg truncate">
-                    <span className="font-semibold text-[10px] uppercase text-indigo-500">On Post:</span> {comment.post.content}
+                    <span className="font-semibold text-[10px] uppercase text-indigo-500">On Post:</span>{' '}
+                    {comment.post.content}
                   </div>
                 )}
 
@@ -137,7 +139,7 @@ export default function AdminComments() {
             </div>
           ))
         ) : (
-          <div className="glass rounded-3xl p-12 text-center text-slate-400 dark:text-slate-600 space-y-2">
+          <div className="surface-card rounded-3xl p-12 text-center text-slate-400 dark:text-slate-600 space-y-2">
             <AlertCircle size={36} className="mx-auto stroke-1" />
             <p className="text-sm">No comments found.</p>
           </div>
@@ -150,7 +152,7 @@ export default function AdminComments() {
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page === 1}
-            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-850 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-850 transition-all disabled:opacity-40 cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 transition-all disabled:opacity-40 cursor-pointer"
           >
             <ChevronLeft size={16} className="text-slate-600 dark:text-slate-400" />
           </button>
@@ -160,7 +162,7 @@ export default function AdminComments() {
           <button
             onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
             disabled={page === lastPage}
-            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-850 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-850 transition-all disabled:opacity-40 cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 transition-all disabled:opacity-40 cursor-pointer"
           >
             <ChevronRight size={16} className="text-slate-600 dark:text-slate-400" />
           </button>

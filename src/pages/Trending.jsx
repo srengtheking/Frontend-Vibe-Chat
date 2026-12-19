@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Flame, TrendingUp } from 'lucide-react';
 import usePostStore from '../store/usePostStore';
@@ -21,9 +21,9 @@ export default function Trending() {
       className="space-y-6 max-w-2xl mx-auto"
     >
       {/* Banner */}
-      <div className="glass rounded-3xl p-6 relative overflow-hidden flex items-center justify-between border border-white/20">
+      <div className="surface-card rounded-3xl p-6 relative overflow-hidden flex items-center justify-between border border-white/20">
         <div className="absolute top-0 right-0 w-24 h-24 bg-rose-500/10 rounded-full blur-2xl" />
-        
+
         <div className="space-y-1 relative z-10">
           <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <Flame size={22} className="text-rose-500 fill-rose-500 animate-pulse" />
@@ -39,9 +39,7 @@ export default function Trending() {
       {/* Post List */}
       <div className="space-y-4">
         {loading && trendingPosts.length === 0 ? (
-          Array.from({ length: 3 }).map((_, i) => (
-            <LoadingSkeleton key={i} />
-          ))
+          Array.from({ length: 3 }).map((_, i) => <LoadingSkeleton key={i} />)
         ) : trendingPosts.length > 0 ? (
           trendingPosts.map((post, index) => (
             <motion.div
@@ -59,9 +57,9 @@ export default function Trending() {
             </motion.div>
           ))
         ) : (
-          <EmptyState 
-            title="No Trending Posts Yet" 
-            message="Check back later after posts start receiving likes and comments!" 
+          <EmptyState
+            title="No Trending Posts Yet"
+            message="Check back later after posts start receiving likes and comments!"
           />
         )}
       </div>

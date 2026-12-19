@@ -1,4 +1,5 @@
-import client from '../api/client'
+import getEcho from '../utils/echo';
+import client from '../api/client';
 import { create } from 'zustand';
 import { guestService, adminService } from '../services/api';
 
@@ -62,7 +63,12 @@ const useAuthStore = create((set, get) => ({
       return true;
     } catch (err) {
       const errors = err.response?.data?.errors;
-      const errMsg = errors?.username?.[0] || errors?.password?.[0] || errors?.nickname?.[0] || err.response?.data?.message || 'Failed to join.';
+      const errMsg =
+        errors?.username?.[0] ||
+        errors?.password?.[0] ||
+        errors?.nickname?.[0] ||
+        err.response?.data?.message ||
+        'Failed to join.';
       set({ error: errMsg, loading: false });
       return false;
     }
@@ -91,16 +97,19 @@ const useAuthStore = create((set, get) => ({
     }
   },
 
-  updateProfile: async (nickname, avatarUrl,bio) => {
+  updateProfile: async (nickname, avatarUrl, bio) => {
     set({ loading: true, error: null });
     try {
-      const res = await guestService.updateProfile(nickname, avatarUrl,bio);
+      const res = await guestService.updateProfile(nickname, avatarUrl, bio);
       const updatedGuest = res.data.guest;
       localStorage.setItem('guest_profile', JSON.stringify(updatedGuest));
       set({ guest: updatedGuest, loading: false });
       return true;
     } catch (err) {
-      const errMsg = err.response?.data?.errors?.nickname?.[0] || err.response?.data?.message || 'Failed to update profile.';
+      const errMsg =
+        err.response?.data?.errors?.nickname?.[0] ||
+        err.response?.data?.message ||
+        'Failed to update profile.';
       set({ error: errMsg, loading: false });
       return false;
     }
@@ -165,7 +174,7 @@ const useAuthStore = create((set, get) => ({
       viewedGuestPosts: [],
       viewedGuestPostsPage: 1,
       viewedGuestPostsHasMore: true,
-      viewedGuestLoading: true
+      viewedGuestLoading: true,
     });
 
     try {
@@ -189,7 +198,7 @@ const useAuthStore = create((set, get) => ({
       set((state) => ({
         viewedGuestPosts: page === 1 ? newPosts : [...state.viewedGuestPosts, ...newPosts],
         viewedGuestPostsPage: page,
-        viewedGuestPostsHasMore: meta ? (meta.current_page < meta.last_page) : (newPosts.length > 0)
+        viewedGuestPostsHasMore: meta ? meta.current_page < meta.last_page : newPosts.length > 0,
       }));
     } catch (err) {
       console.error('Failed to fetch public posts', err);
@@ -203,18 +212,31 @@ const useAuthStore = create((set, get) => ({
       viewedGuestProfile: null,
       viewedGuestPosts: [],
       viewedGuestPostsPage: 1,
-      viewedGuestPostsHasMore: true
+      viewedGuestPostsHasMore: true,
     });
   },
 
   logout: async () => {
- const key='push-'+get().guest?.id,endpoint=localStorage.getItem(key)
- if(endpoint){
- try{const reg=await navigator.serviceWorker.getRegistration();const sub=await reg?.pushManager.getSubscription();await sub?.unsubscribe()}catch{/* Browser may have revoked permission */}
- client.delete('/push/unsubscribe',{data:{endpoint},headers:{Authorization:'Bearer '+get().token}}).catch(()=>{})
- localStorage.removeItem(key)
- }
+    const key = 'push-' + get().guest?.id,
+      endpoint = localStorage.getItem(key);
+    if (endpoint) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager.getSubscription();
+        await sub?.unsubscribe();
+      } catch {
+        /* Browser may have revoked permission */
+      }
+      client
+        .delete('/push/unsubscribe', {
+          data: { endpoint },
+          headers: { Authorization: 'Bearer ' + get().token },
+        })
+        .catch(() => {});
+      localStorage.removeItem(key);
+    }
 
+    getEcho(null);
     localStorage.removeItem('guest_token');
     localStorage.removeItem('guest_profile');
     set({

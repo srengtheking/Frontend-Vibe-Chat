@@ -27,7 +27,13 @@ const useDirectMessageStore = create((set, get) => ({
   },
 
   fetchMessages: async (receiverId) => {
-    set({ messagesLoading: true, dmError: null, activeChatReceiverId: receiverId, replyingTo: null, editingMessage: null });
+    set({
+      messagesLoading: true,
+      dmError: null,
+      activeChatReceiverId: receiverId,
+      replyingTo: null,
+      editingMessage: null,
+    });
     try {
       const res = await directMessageService.getMessages(receiverId);
       const msgs = (res.data.data || []).map((m) => ({
@@ -37,9 +43,7 @@ const useDirectMessageStore = create((set, get) => ({
       set({ messages: msgs, messagesLoading: false });
 
       set((state) => ({
-        conversations: state.conversations.map((c) =>
-          c.id === receiverId ? { ...c, unread_count: 0 } : c
-        ),
+        conversations: state.conversations.map((c) => (c.id === receiverId ? { ...c, unread_count: 0 } : c)),
       }));
     } catch (err) {
       console.error('Failed to fetch DM messages', err);
@@ -82,7 +86,8 @@ const useDirectMessageStore = create((set, get) => ({
         content,
         mediaFile,
         mediaType,
-        (pct) => set({ uploadProgress: pct }),replyTo?.id
+        (pct) => set({ uploadProgress: pct }),
+        replyTo?.id,
       );
       const serverMsg = {
         ...res.data.data,
@@ -106,10 +111,14 @@ const useDirectMessageStore = create((set, get) => ({
       return true;
     } catch (err) {
       const errors = err.response?.data?.errors;
-      const errMsg = errors?.content?.[0] || errors?.media?.[0] || err.response?.data?.message || 'Failed to send message.';
+      const errMsg =
+        errors?.content?.[0] ||
+        errors?.media?.[0] ||
+        err.response?.data?.message ||
+        'Failed to send message.';
       set((state) => ({
         messages: state.messages.map((m) =>
-          m.id === tempId ? { ...m, status: 'failed', _error: errMsg } : m
+          m.id === tempId ? { ...m, status: 'failed', _error: errMsg } : m,
         ),
         uploadProgress: null,
       }));
@@ -135,9 +144,7 @@ const useDirectMessageStore = create((set, get) => ({
 
   applyMessageEdit: (msgId, newContent) => {
     set((state) => ({
-      messages: state.messages.map((m) =>
-        m.id === msgId ? { ...m, content: newContent, edited: true } : m
-      ),
+      messages: state.messages.map((m) => (m.id === msgId ? { ...m, content: newContent, edited: true } : m)),
     }));
   },
 

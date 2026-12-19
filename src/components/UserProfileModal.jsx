@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import Avatar from './Avatar';
+import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, MessageSquare, Calendar, Sparkles, BookOpen } from 'lucide-react';
 import useAuthStore from '../store/useAuthStore';
@@ -40,7 +41,7 @@ export default function UserProfileModal() {
 
   const handleMessageClick = () => {
     if (!viewedGuestProfile) return;
-    
+
     // Close the profile modal
     closeUserProfile();
 
@@ -98,27 +99,18 @@ export default function UserProfileModal() {
           <div className="relative bg-indigo-600 p-6 flex flex-col md:flex-row items-center gap-5 border-b border-indigo-700">
             {/* Close Button */}
             <button
+              aria-label="Close profile"
               onClick={closeUserProfile}
               className="absolute top-4 right-4 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>
 
-            {/* User Avatar */}
-            <div className="w-20 h-20 rounded-2xl bg-white/20 backdrop-blur-md border border-white/20 p-2 flex items-center justify-center shrink-0">
-              {viewedGuestProfile?.avatar_url ? (
-                <img
-                  src={viewedGuestProfile.avatar_url}
-                  alt={viewedGuestProfile.nickname}
-                  className="w-full h-full object-contain"
-                />
-              ) : (
-                <div className="text-2xl font-black text-white uppercase">
-                  {viewedGuestProfile?.nickname?.substring(0, 2) || 'GU'}
-                </div>
-              )}
-            </div>
-
+            <Avatar
+              size="xl"
+              name={viewedGuestProfile?.nickname}
+              avatarUrl={viewedGuestProfile?.avatar_url}
+            />
             {/* Profile Info Details */}
             <div className="text-center md:text-left flex-1 min-w-0">
               <div className="flex flex-col md:flex-row md:items-center gap-2">
@@ -131,8 +123,9 @@ export default function UserProfileModal() {
                   </span>
                 )}
               </div>
-              
-              <div className="mt-2 flex flex-wrap items-center justify-center md:justify-start gap-x-4 gap-y-1 text-white/70 text-xs">
+
+              <p className="text-white text-sm break-words">{viewedGuestProfile?.bio}</p>
+              <div className="mt-2 flex flex-wrap items-center justify-center md:justify-start gap-x-4 gap-y-1 text-white text-xs">
                 <span className="flex items-center gap-1.5">
                   <Calendar size={13} />
                   Member since {formatMemberSince(viewedGuestProfile?.created_at)}
@@ -157,7 +150,7 @@ export default function UserProfileModal() {
           </div>
 
           {/* User Posts Feed List */}
-          <div 
+          <div
             onScroll={handleScroll}
             className="flex-1 overflow-y-auto p-6 space-y-4 min-h-0 bg-slate-50/50 dark:bg-slate-900/30"
           >
@@ -183,7 +176,7 @@ export default function UserProfileModal() {
                 )}
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center py-16 text-slate-400 dark:text-slate-600 border border-dashed border-slate-200 dark:border-slate-850 rounded-2xl bg-white/40 dark:bg-slate-950/40">
+              <div className="flex flex-col items-center justify-center py-16 text-slate-400 dark:text-slate-600 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-white/40 dark:bg-slate-950/40">
                 <BookOpen size={32} className="stroke-1 mb-2" />
                 <p className="text-xs font-bold">No posts shared by this guest yet.</p>
               </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff } from 'lucide-react';
 import getEcho from '../utils/echo';
@@ -15,10 +15,7 @@ import getEcho from '../utils/echo';
 
 // STUN config — defined at module level to avoid re-creation
 const ICE_CONFIG = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-  ],
+  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }],
 };
 
 export default function CallOverlay({ callState, guest, token, onEnd }) {
@@ -26,11 +23,11 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [callStatus, setCallStatus] = useState('connecting'); // connecting | ringing | active | ended
 
-  const localVideoRef  = useRef(null);
+  const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
-  const pcRef          = useRef(null);
+  const pcRef = useRef(null);
   const localStreamRef = useRef(null);
-  const channelRef     = useRef(null);
+  const channelRef = useRef(null);
 
   // Determine the signal channel name — always use sorted IDs so both ends share the same channel
   const getChannelName = useCallback(() => {
@@ -41,97 +38,136 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
   }, [callState, guest]);
 
   // ── Setup peer connection ───────────────────────────────
-  const setupPeerConnection = useCallback((echo, channelName) => {
-    const pc = new RTCPeerConnection(ICE_CONFIG);
-    pcRef.current = pc;
+  const setupPeerConnection = useCallback(
+    (echo, channelName) => {
+      const pc = new RTCPeerConnection(ICE_CONFIG);
+      pcRef.current = pc;
 
-    // Send ICE candidates to the other peer via Echo signal channel
-    pc.onicecandidate = ({ candidate }) => {
-      if (candidate) {
-        echo.private(channelName).whisper('ice-candidate', {
-          candidate,
-          from: guest.id,
-        });
-      }
-    };
+      // Send ICE candidates to the other peer via Echo signal channel
+      pc.onicecandidate = ({ candidate }) => {
+        if (candidate) {
+          echo.private(channelName).whisper('ice-candidate', {
+            candidate,
+            from: guest.id,
+          });
+        }
+      };
 
-    // When remote track arrives, pipe to remote video element
-    pc.ontrack = (event) => {
-      if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = event.streams[0];
-      }
-      setCallStatus('active');
-    };
+      // When remote track arrives, pipe to remote video element
+      pc.ontrack = (event) => {
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = event.streams[0];
+        }
+        setCallStatus('active');
+      };
 
-    return pc;
-  }, [guest]);
+      return pc;
+    },
+    [guest],
+  );
 
   // ── Get local media ─────────────────────────────────────
-  const getLocalMedia = useCallback(async (type) => {
-    try {
-      const constraints = {
-        audio: true,
-        video: type === 'video' ? { facingMode: 'user', width: 640, height: 480 } : false,
-      };
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
-      localStreamRef.current = stream;
+  const getLocalMedia = useCallback(
+    async (type) => {
+      try {
+        const constraints = {
+          audio: true,
+          video: type === 'video' ? { facingMode: 'user', width: 640, height: 480 } : false,
+        };
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        localStreamRef.current = stream;
 
-      if (localVideoRef.current && type === 'video') {
-        localVideoRef.current.srcObject = stream;
+        if (localVideoRef.current && type === 'video') {
+          localVideoRef.current.srcObject = stream;
+        }
+        return stream;
+      } catch (err) {
+        console.error('Media access error:', err);
+        alert('Camera/microphone access is required for calls.');
+        onEnd();
+        return null;
       }
-      return stream;
-    } catch (err) {
-      console.error('Media access error:', err);
-      alert('Camera/microphone access is required for calls.');
-      onEnd();
-      return null;
-    }
-  }, [onEnd]);
+    },
+    [onEnd],
+  );
 
   // ── Initiate call (caller side) ─────────────────────────
-  const initiateCall = useCallback(async (echo, channelName) => {
-    const stream = await getLocalMedia(callState.type);
-    if (!stream) return;
+  const initiateCall = useCallback(
+    async (echo, channelName) => {
+      const stream = await getLocalMedia(callState.type);
+      if (!stream) return;
 
-    const pc = setupPeerConnection(echo, channelName);
-    stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      const pc = setupPeerConnection(echo, channelName);
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
 
-    setCallStatus('ringing');
+      setCallStatus('ringing');
 
-    // Signal the offer
-    echo.private(channelName).whisper('call-offer', {
-      offer,
-      from: guest.id,
-      fromNickname: guest.nickname,
-      fromAvatar: guest.avatar_url,
-      type: callState.type,
-    });
-  }, [callState, guest, getLocalMedia, setupPeerConnection]);
+      // Signal the offer
+      echo.private(channelName).whisper('call-offer', {
+        offer,
+        from: guest.id,
+        fromNickname: guest.nickname,
+        fromAvatar: guest.avatar_url,
+        type: callState.type,
+      });
+    },
+    [callState, guest, getLocalMedia, setupPeerConnection],
+  );
 
   // ── Accept call (callee side) ───────────────────────────
-  const acceptCall = useCallback(async (echo, channelName, offer) => {
-    const stream = await getLocalMedia(callState.type);
-    if (!stream) return;
+  const acceptCall = useCallback(
+    async (echo, channelName, offer) => {
+      const stream = await getLocalMedia(callState.type);
+      if (!stream) return;
 
-    const pc = setupPeerConnection(echo, channelName);
-    stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      const pc = setupPeerConnection(echo, channelName);
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
-    await pc.setRemoteDescription(new RTCSessionDescription(offer));
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
+      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
 
-    setCallStatus('active');
+      setCallStatus('active');
 
-    echo.private(channelName).whisper('call-answer', {
-      answer,
-      from: guest.id,
-    });
-  }, [callState, guest, getLocalMedia, setupPeerConnection]);
+      echo.private(channelName).whisper('call-answer', {
+        answer,
+        from: guest.id,
+      });
+    },
+    [callState, guest, getLocalMedia, setupPeerConnection],
+  );
 
   // ── Handle incoming signals ─────────────────────────────
+  const endCall = useCallback(
+    (notify = true) => {
+      if (notify && channelRef.current && token) {
+        const echo = getEcho(token);
+        if (echo) {
+          echo.private(channelRef.current).whisper('call-end', { from: guest?.id });
+        }
+      }
+
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((t) => t.stop());
+        localStreamRef.current = null;
+      }
+      if (pcRef.current) {
+        pcRef.current.close();
+        pcRef.current = null;
+      }
+      if (localVideoRef.current) localVideoRef.current.srcObject = null;
+      if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+
+      setCallStatus('ended');
+      setTimeout(onEnd, 400);
+    },
+    [guest?.id, token, onEnd],
+  );
+
+  // ── Toggle mute ─────────────────────────────────────────
   useEffect(() => {
     if (!callState?.active || !token || !guest) return;
 
@@ -167,7 +203,9 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
         if (pcRef.current) {
           await pcRef.current.addIceCandidate(new RTCIceCandidate(data.candidate));
         }
-      } catch (_) {}
+      } catch {
+        /* Ignore late ICE */
+      }
     });
 
     channel.listenForWhisper('call-end', () => {
@@ -175,44 +213,28 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
       endCall(false);
     });
 
-    // Auto-start based on role
-    if (!callState.isIncoming) {
-      initiateCall(echo, channelName);
-    } else if (callState.autoAccept) {
-      setCallStatus('connecting');
-      // Wait briefly for offer whisper to arrive
-      const timer = setTimeout(async () => {
-        if (pendingOffer) await acceptCall(echo, channelName, pendingOffer);
-      }, 1200);
-      return () => clearTimeout(timer);
-    }
-  }, [callState?.active]);
+    let timer;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (!callState.isIncoming) {
+        initiateCall(echo, channelName);
+      } else if (callState.autoAccept) {
+        setCallStatus('connecting');
+        // Wait briefly for offer whisper to arrive
+        timer = setTimeout(async () => {
+          if (pendingOffer) await acceptCall(echo, channelName, pendingOffer);
+        }, 1200);
+      }
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      echo.leave(channelName);
+    };
+  }, [callState, token, guest, getChannelName, initiateCall, acceptCall, endCall]);
 
   // ── End call cleanup ────────────────────────────────────
-  const endCall = useCallback((notify = true) => {
-    if (notify && channelRef.current && token) {
-      const echo = getEcho(token);
-      if (echo) {
-        echo.private(channelRef.current).whisper('call-end', { from: guest?.id });
-      }
-    }
-
-    if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach((t) => t.stop());
-      localStreamRef.current = null;
-    }
-    if (pcRef.current) {
-      pcRef.current.close();
-      pcRef.current = null;
-    }
-    if (localVideoRef.current)  localVideoRef.current.srcObject = null;
-    if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
-
-    setCallStatus('ended');
-    setTimeout(onEnd, 400);
-  }, [guest, token, onEnd]);
-
-  // ── Toggle mute ─────────────────────────────────────────
   const toggleMute = () => {
     if (!localStreamRef.current) return;
     localStreamRef.current.getAudioTracks().forEach((t) => {
@@ -248,12 +270,7 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
         {isVideo && (
           <div className="absolute inset-0 overflow-hidden">
             {/* Remote (full-screen) */}
-            <video
-              ref={remoteVideoRef}
-              autoPlay
-              playsInline
-              className="w-full h-full object-cover"
-            />
+            <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
             {/* Local (pip) */}
             <motion.div
               drag
@@ -279,24 +296,31 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
         {/* Caller info card */}
         <div className="relative z-10 flex flex-col items-center pt-16 sm:pt-20 px-6 text-center">
           {/* Status label */}
-          <span className={`text-xs font-bold uppercase tracking-widest mb-4 px-3 py-1 rounded-full ${
-            callStatus === 'active'
-              ? 'bg-emerald-500/20 text-emerald-400'
+          <span
+            className={`text-xs font-bold uppercase tracking-widest mb-4 px-3 py-1 rounded-full ${
+              callStatus === 'active'
+                ? 'bg-emerald-500/20 text-emerald-400'
+                : callStatus === 'ringing'
+                  ? 'bg-amber-500/20 text-amber-400 call-pulse'
+                  : 'bg-slate-500/20 text-slate-400'
+            }`}
+          >
+            {callStatus === 'active'
+              ? '● Connected'
               : callStatus === 'ringing'
-              ? 'bg-amber-500/20 text-amber-400 call-pulse'
-              : 'bg-slate-500/20 text-slate-400'
-          }`}>
-            {callStatus === 'active'    ? '● Connected'
-            : callStatus === 'ringing'  ? '◎ Ringing…'
-            : callStatus === 'ended'    ? 'Call Ended'
-            :                            '↺ Connecting…'}
+                ? '◎ Ringing…'
+                : callStatus === 'ended'
+                  ? 'Call Ended'
+                  : '↺ Connecting…'}
           </span>
 
           {/* Avatar */}
           <div className="relative mb-3">
-            <div className={`w-24 h-24 sm:w-28 sm:h-28 rounded-3xl overflow-hidden bg-slate-800 ring-4 ${
-              callStatus === 'active' ? 'ring-emerald-500/40 online-pulse' : 'ring-white/10'
-            } transition-all`}>
+            <div
+              className={`w-24 h-24 sm:w-28 sm:h-28 rounded-3xl overflow-hidden bg-slate-800 ring-4 ${
+                callStatus === 'active' ? 'ring-emerald-500/40 online-pulse' : 'ring-white/10'
+              } transition-all`}
+            >
               {otherAvatar ? (
                 <img src={otherAvatar} alt="caller" className="w-full h-full object-cover" />
               ) : (
@@ -307,7 +331,11 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
             </div>
             {/* Call type badge */}
             <div className="absolute -bottom-2 -right-2 w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg">
-              {isVideo ? <Video size={14} className="text-white" /> : <Phone size={14} className="text-white" />}
+              {isVideo ? (
+                <Video size={14} className="text-white" />
+              ) : (
+                <Phone size={14} className="text-white" />
+              )}
             </div>
           </div>
 
@@ -322,9 +350,7 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
             <button
               onClick={toggleMute}
               className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center transition-all cursor-pointer ${
-                isMuted
-                  ? 'bg-rose-600/80 text-white'
-                  : 'bg-white/10 hover:bg-white/20 text-white'
+                isMuted ? 'bg-rose-600/80 text-white' : 'bg-white/10 hover:bg-white/20 text-white'
               }`}
             >
               {isMuted ? <MicOff size={22} /> : <Mic size={22} />}
@@ -343,9 +369,7 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
               <button
                 onClick={toggleVideo}
                 className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center transition-all cursor-pointer ${
-                  isVideoOff
-                    ? 'bg-rose-600/80 text-white'
-                    : 'bg-white/10 hover:bg-white/20 text-white'
+                  isVideoOff ? 'bg-rose-600/80 text-white' : 'bg-white/10 hover:bg-white/20 text-white'
                 }`}
               >
                 {isVideoOff ? <VideoOff size={22} /> : <Video size={22} />}
@@ -375,10 +399,10 @@ export function IncomingCallToast({ call, onAccept, onDecline }) {
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0, y: -30, scale: 0.92 }}
-        animate={{ opacity: 1, y: 0,   scale: 1 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -30, scale: 0.92 }}
         transition={{ type: 'spring', damping: 22, stiffness: 300 }}
-        className="fixed top-4 left-1/2 -translate-x-1/2 z-[90] w-[90vw] max-w-sm glass-card rounded-2xl shadow-2xl border border-white/30 dark:border-slate-700/40 px-4 py-3 flex items-center gap-4"
+        className="fixed top-4 left-1/2 -translate-x-1/2 z-[90] w-[90vw] max-w-sm surface-card rounded-2xl shadow-2xl border border-white/30 dark:border-slate-700/40 px-4 py-3 flex items-center gap-4"
       >
         {/* Avatar */}
         <div className="relative shrink-0">
@@ -392,16 +416,22 @@ export function IncomingCallToast({ call, onAccept, onDecline }) {
             )}
           </div>
           <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-indigo-600 flex items-center justify-center">
-            {call.type === 'video'
-              ? <Video size={10} className="text-white" />
-              : <Phone size={10} className="text-white" />}
+            {call.type === 'video' ? (
+              <Video size={10} className="text-white" />
+            ) : (
+              <Phone size={10} className="text-white" />
+            )}
           </div>
         </div>
 
         {/* Info */}
         <div className="flex-1 min-w-0">
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Incoming {call.type === 'video' ? 'Video' : 'Voice'} Call</p>
-          <p className="text-sm font-black text-slate-800 dark:text-slate-100 truncate">{call.callerNickname}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+            Incoming {call.type === 'video' ? 'Video' : 'Voice'} Call
+          </p>
+          <p className="text-sm font-black text-slate-800 dark:text-slate-100 truncate">
+            {call.callerNickname}
+          </p>
         </div>
 
         {/* Actions */}

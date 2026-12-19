@@ -1,4 +1,4 @@
-import client from '../api/client'
+import client from '../api/client';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import {
@@ -63,9 +63,7 @@ function ChatSkeleton() {
         <div key={idx} className={`flex items-end gap-2 ${own ? 'justify-end' : 'justify-start'}`}>
           {!own && <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 shrink-0" />}
           <div
-            className={`h-11 rounded-2xl bg-slate-200 dark:bg-slate-800 ${
-              idx % 2 === 0 ? 'w-52' : 'w-36'
-            }`}
+            className={`h-11 rounded-2xl bg-slate-200 dark:bg-slate-800 ${idx % 2 === 0 ? 'w-52' : 'w-36'}`}
           />
         </div>
       ))}
@@ -139,7 +137,10 @@ export default function Chat() {
   const [activeRightTab, setActiveRightTab] = useState('members');
 
   // Input & media state
-  const [text, setText] = useState(()=>searchParams.get('share')||'');
+  const [text, setText] = useState(() => {
+    const share = searchParams.get('share');
+    return share?.startsWith(location.origin + '/posts/') ? share : '';
+  });
   const [isTyping, setIsTyping] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [filePreview, setFilePreview] = useState(null);
@@ -188,7 +189,7 @@ export default function Chat() {
   const currentUploadProgress = isDmMode ? dmUploadProgress : uploadProgress;
   const pinnedIds = useMemo(
     () => currentMessages.filter((m) => Boolean(m.pinned_at)).map((m) => m.id),
-    [currentMessages]
+    [currentMessages],
   );
 
   // Toast helper
@@ -203,9 +204,14 @@ export default function Chat() {
 
   // Handle ?room=<id> invite links
   useEffect(() => {
-    const dm=Number(searchParams.get('dm'))
- if(dm){fetchDmMessages(dm);searchParams.delete('dm');setSearchParams(searchParams,{replace:true});return}
- const roomParam = searchParams.get('room');
+    const dm = Number(searchParams.get('dm'));
+    if (dm) {
+      fetchDmMessages(dm);
+      searchParams.delete('dm');
+      setSearchParams(searchParams, { replace: true });
+      return;
+    }
+    const roomParam = searchParams.get('room');
     if (roomParam && groups.length > 0) {
       const targetId = parseInt(roomParam, 10);
       const found = groups.find((g) => g.id === targetId);
@@ -216,7 +222,7 @@ export default function Chat() {
       searchParams.delete('room');
       setSearchParams(searchParams, { replace: true });
     }
-  }, [fetchDmMessages,searchParams, setSearchParams, groups, setActiveChatReceiverId, setActiveGroupId]);
+  }, [fetchDmMessages, searchParams, setSearchParams, groups, setActiveChatReceiverId, setActiveGroupId]);
 
   // Fetch initial group list and messages
   useEffect(() => {
@@ -229,6 +235,10 @@ export default function Chat() {
   useEffect(() => {
     if (guest) {
       fetchConversations();
+      client
+        .get('/notifications/settings')
+        .then(({ data }) => useChatStore.setState({ notificationsMuted: !data.messages }))
+        .catch(() => {});
     }
   }, [guest, fetchConversations]);
 
@@ -251,9 +261,7 @@ export default function Chat() {
   // Check if active group requires creator moderation tab
   const currentGroup = groups.find((g) => g.id === activeGroupId);
   const showModerationTab =
-    activeGroupId &&
-    currentGroup?.type === 'private' &&
-    currentGroup?.created_by === guest?.id;
+    activeGroupId && currentGroup?.type === 'private' && currentGroup?.created_by === guest?.id;
 
   useEffect(() => {
     if (showModerationTab) {
@@ -319,16 +327,23 @@ export default function Chat() {
     return () => window.removeEventListener('online', handleOnline);
   }, [flushOfflineQueue, guest]);
 
-useEffect(()=>{
- const call=e=>setIncomingCall(e.detail)
- window.addEventListener('incoming-call',call)
- return ()=>window.removeEventListener('incoming-call',call)
-},[])
-async function directAction(id,method='post',content){
- try{await client({method,url:'/direct-messages/'+id+'/action',data:{content}})
- await fetchDmMessages(activeChatReceiverId);return true
- }catch{window.dispatchEvent(new CustomEvent('app-toast',{detail:{type:'error',message:'Could not update message'}}));return false}
-}
+  useEffect(() => {
+    const call = (e) => setIncomingCall(e.detail);
+    window.addEventListener('incoming-call', call);
+    return () => window.removeEventListener('incoming-call', call);
+  }, []);
+  async function directAction(id, method = 'post', content) {
+    try {
+      await client({ method, url: '/direct-messages/' + id + '/action', data: { content } });
+      await fetchDmMessages(activeChatReceiverId);
+      return true;
+    } catch {
+      window.dispatchEvent(
+        new CustomEvent('app-toast', { detail: { type: 'error', message: 'Could not update message' } }),
+      );
+      return false;
+    }
+  }
   // Call handlers
   const startCall = useCallback(
     (type) => {
@@ -353,7 +368,7 @@ async function directAction(id,method='post',content){
         receiverAvatar: recipient?.avatar_url,
       });
     },
-    [activeChatReceiverId, token, guest, conversations]
+    [activeChatReceiverId, token, guest, conversations],
   );
 
   const acceptIncomingCall = useCallback(() => {
@@ -519,7 +534,7 @@ async function directAction(id,method='post',content){
       if (!text.trim()) return;
       const trimmed = text.trim();
       if (isDmMode) {
-        if(!await directAction(currentEdit.id,'put',trimmed))return
+        if (!(await directAction(currentEdit.id, 'put', trimmed))) return;
         setDmEditingMessage(null);
       } else {
         await editMessage(currentEdit.id, trimmed);
@@ -556,7 +571,7 @@ async function directAction(id,method='post',content){
 
   const handleDeleteMessage = (msgId) => {
     if (isDmMode) {
-      directAction(msgId,'delete');
+      directAction(msgId, 'delete');
     } else {
       deleteMessage(msgId);
     }
@@ -671,16 +686,16 @@ async function directAction(id,method='post',content){
   const activeRoomName = isDmMode
     ? activeDmRecipient?.nickname || 'Direct Message'
     : activeGroupId
-    ? currentGroup?.name || 'Room'
-    : 'Global Room';
+      ? currentGroup?.name || 'Room'
+      : 'Global Room';
 
   const typingList = Object.values(typingUsers);
 
   const filteredGroups = groups.filter((g) =>
-    g.name.toLowerCase().includes(sidebarQuery.trim().toLowerCase())
+    g.name.toLowerCase().includes(sidebarQuery.trim().toLowerCase()),
   );
   const filteredConversations = conversations.filter((c) =>
-    c.nickname.toLowerCase().includes(sidebarQuery.trim().toLowerCase())
+    c.nickname.toLowerCase().includes(sidebarQuery.trim().toLowerCase()),
   );
 
   return (
@@ -810,19 +825,21 @@ async function directAction(id,method='post',content){
                     <span className="flex items-center gap-2.5 min-w-0">
                       <Hash size={16} className="shrink-0 opacity-80" />
                       <span className="truncate">{group.name}</span>
-                      {!group.is_member && group.type !== 'public' && (
-                        group.type === 'passcode' ? (
+                      {!group.is_member &&
+                        group.type !== 'public' &&
+                        (group.type === 'passcode' ? (
                           <Lock size={12} className="shrink-0 opacity-75" />
                         ) : group.request_status === 'pending' ? (
                           <Clock size={12} className="shrink-0 opacity-75" />
                         ) : (
                           <EyeOff size={12} className="shrink-0 opacity-75" />
-                        )
-                      )}
+                        ))}
                     </span>
                     <span
                       className={`text-[11px] px-1.5 py-0.5 rounded-md shrink-0 ${
-                        isActive ? 'bg-indigo-700 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                        isActive
+                          ? 'bg-indigo-700 text-white'
+                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {group.members_count || 1}
@@ -853,10 +870,10 @@ async function directAction(id,method='post',content){
                   (conv.last_message.media_type === 'image'
                     ? 'Image attachment'
                     : conv.last_message.media_type === 'video'
-                    ? 'Video attachment'
-                    : conv.last_message.media_type === 'voice'
-                    ? 'Voice message'
-                    : 'File attachment')
+                      ? 'Video attachment'
+                      : conv.last_message.media_type === 'voice'
+                        ? 'Voice message'
+                        : 'File attachment')
                 : 'No messages yet';
 
               return (
@@ -995,8 +1012,8 @@ async function directAction(id,method='post',content){
             <button
               type="button"
               onClick={toggleNotificationsMuted}
-              aria-label={notificationsMuted ? 'Unmute notifications' : 'Mute notifications'}
-              title={notificationsMuted ? 'Notifications muted' : 'Mute notifications'}
+              aria-label={notificationsMuted ? 'Unmute message notifications' : 'Mute message notifications'}
+              title={notificationsMuted ? 'Notifications muted' : 'Mute message notifications'}
               className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
             >
               {notificationsMuted ? <BellOff size={17} /> : <Bell size={17} />}
@@ -1072,9 +1089,7 @@ async function directAction(id,method='post',content){
                 <MessageSquare size={24} />
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  No messages yet
-                </p>
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">No messages yet</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Send a message below to start the conversation.
                 </p>
@@ -1087,9 +1102,7 @@ async function directAction(id,method='post',content){
                   <button
                     type="button"
                     onClick={() =>
-                      setVisibleCount((prev) =>
-                        Math.min(currentMessages.length, prev + VIRTUAL_WINDOW_STEP)
-                      )
+                      setVisibleCount((prev) => Math.min(currentMessages.length, prev + VIRTUAL_WINDOW_STEP))
                     }
                     className="btn-ghost text-xs py-1 px-3"
                   >
@@ -1111,11 +1124,9 @@ async function directAction(id,method='post',content){
                 const showDateSeparator = currentDate && currentDate !== prevDate;
 
                 const withinFiveMinPrev =
-                  prev &&
-                  Math.abs(new Date(msg.created_at) - new Date(prev.created_at)) < 5 * 60 * 1000;
+                  prev && Math.abs(new Date(msg.created_at) - new Date(prev.created_at)) < 5 * 60 * 1000;
                 const withinFiveMinNext =
-                  next &&
-                  Math.abs(new Date(next.created_at) - new Date(msg.created_at)) < 5 * 60 * 1000;
+                  next && Math.abs(new Date(next.created_at) - new Date(msg.created_at)) < 5 * 60 * 1000;
 
                 const isFirstInGroup =
                   showDateSeparator || !prev || prevAuthorId !== currentAuthorId || !withinFiveMinPrev;
@@ -1223,7 +1234,12 @@ async function directAction(id,method='post',content){
 
       {/* ── Members & Moderation Slide-over Drawer ── */}
       {showMembersDrawer && !isDmMode && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/50" role="dialog" aria-modal="true" aria-label="Room members">
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-slate-950/50"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Room members"
+        >
           <div className="w-80 max-w-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 h-full flex flex-col p-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <h2 className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, AlertCircle } from 'lucide-react';
@@ -39,7 +39,7 @@ export default function PostDetails() {
       {loading ? (
         <LoadingSkeleton />
       ) : error ? (
-        <div className="glass-card border border-rose-100/50 dark:border-rose-950/20 rounded-3xl p-8 text-center space-y-3">
+        <div className="surface-card border border-rose-100/50 dark:border-rose-950/20 rounded-3xl p-8 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
             <AlertCircle size={24} />
           </div>
@@ -58,12 +58,12 @@ export default function PostDetails() {
         <motion.div
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: 0.16 }}
         >
           <PostCard post={currentPost} defaultShowComments={true} />
         </motion.div>
       ) : (
-        <div className="glass-card border border-slate-100 dark:border-slate-800/50 rounded-3xl p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
+        <div className="surface-card border border-slate-100 dark:border-slate-800/50 rounded-3xl p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
           Loading post...
         </div>
       )}

@@ -1,5 +1,5 @@
-import useRealtime from '../useRealtime'
-import Rail from '../components/Rail'
+import useRealtime from '../useRealtime';
+import Rail from '../components/Rail';
 import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import { Home, Flame, MessageSquare, User, Check, X, Shield, WifiOff, RefreshCw } from 'lucide-react';
@@ -7,26 +7,29 @@ import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import Avatar from '../components/Avatar';
 import useAuthStore from '../store/useAuthStore';
-import inbox from '../store/inbox'
-import Push from '../components/Push'
+import inbox from '../store/inbox';
+import Push from '../components/Push';
 import getEcho from '../utils/echo';
 
 export default function DefaultLayout() {
   const { guest, token } = useAuthStore();
-  useRealtime(guest?.id,token)
- const count=inbox(s=>s.count)
+  useRealtime(guest?.id, token);
+  const count = inbox((s) => s.count);
   const location = useLocation();
   const isChatRoute = location.pathname.startsWith('/chat');
 
   const [toasts, setToasts] = useState([]);
   const [isOffline, setIsOffline] = useState(typeof navigator !== 'undefined' ? !navigator.onLine : false);
+  const [socketDown, setSocketDown] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
 
   // Sync document title with unread count
   useEffect(() => {
-document.title=count?'('+count+') VibeChat':'VibeChat'
- return ()=>{document.title='VibeChat'}
- },[count])
+    document.title = count ? '(' + count + ') VibeChat' : 'VibeChat';
+    return () => {
+      document.title = 'VibeChat';
+    };
+  }, [count]);
 
   // Network online/offline listeners + auto-reconnect
   useEffect(() => {
@@ -45,9 +48,12 @@ document.title=count?'('+count+') VibeChat':'VibeChat'
       setTimeout(() => setReconnecting(false), 1200);
     };
 
+    const status = (e) => setSocketDown(e.detail);
+    window.addEventListener('realtime-status', status);
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
     return () => {
+      window.removeEventListener('realtime-status', status);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
     };
@@ -99,20 +105,25 @@ document.title=count?'('+count+') VibeChat':'VibeChat'
 
   return (
     <div
-      className={`min-h-[100dvh] bg-slate-50 dark:bg-slate-950 transition-colors duration-150 ${isChatRoute
+      className={`min-h-[100dvh] bg-slate-50 dark:bg-slate-950 transition-colors duration-150 ${
+        isChatRoute
           ? 'h-[100dvh] overflow-hidden flex flex-col px-0 sm:px-4 lg:px-6 sm:py-3'
           : 'px-3 sm:px-5 lg:px-8 py-4 pb-20 md:pb-6'
-        }`}
+      }`}
     >
       {/* Offline Banner */}
-      {isOffline && (
+      {(isOffline || socketDown) && (
         <div
           role="status"
           aria-live="polite"
           className="w-full bg-amber-100 dark:bg-amber-950 border-b border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 px-4 py-2 text-xs font-medium flex items-center justify-center gap-3 z-50 shrink-0"
         >
           <WifiOff size={14} className="shrink-0" />
-          <span>You are offline. Messages will retry automatically when your connection returns.</span>
+          <span>
+            {isOffline
+              ? 'You are offline. Messages will retry when your connection returns.'
+              : 'Live updates disconnected. Reconnecting...'}
+          </span>
           <button
             type="button"
             onClick={handleManualReconnect}
@@ -125,7 +136,9 @@ document.title=count?'('+count+') VibeChat':'VibeChat'
       )}
 
       <div className={`max-w-7xl w-full mx-auto ${isChatRoute ? 'flex-1 flex flex-col min-h-0' : ''}`}>
-        <div className={isChatRoute ? 'hidden sm:block shrink-0' : 'sticky top-0 z-40 bg-[var(--bg-app)] py-2'}>
+        <div
+          className={isChatRoute ? 'hidden sm:block shrink-0' : 'sticky top-0 z-40 bg-[var(--bg-app)] py-2'}
+        >
           <Navbar links={mobileLinks} />
         </div>
 
@@ -133,18 +146,30 @@ document.title=count?'('+count+') VibeChat':'VibeChat'
           className={
             isChatRoute
               ? 'flex-1 grid grid-cols-1 md:grid-cols-12 gap-4 min-h-0'
-              : 'grid grid-cols-1 md:grid-cols-[210px_minmax(0,680px)] min-[1200px]:grid-cols-[1fr_680px_1fr] justify-center gap-5 items-start'
+              : 'grid grid-cols-1 md:grid-cols-[210px_minmax(0,680px)] feed-grid justify-center gap-5 items-start'
           }
         >
           {/* Desktop Sidebar */}
-          <div className={isChatRoute ? 'hidden lg:block lg:col-span-2' : 'hidden md:block md:col-span-1 sticky top-24'}>
+          <div
+            className={
+              isChatRoute ? 'hidden lg:block lg:col-span-2' : 'hidden md:block md:col-span-1 sticky top-24'
+            }
+          >
             <Sidebar />
           </div>
 
           {/* Main Content */}
-          <main className={isChatRoute ? 'col-span-1 md:col-span-12 lg:col-span-10 min-w-0 min-h-0 flex flex-col' : 'col-span-1  min-w-0'}>
-            <Push prompt/><Outlet />
-          </main>{!isChatRoute && <Rail />}
+          <main
+            className={
+              isChatRoute
+                ? 'col-span-1 md:col-span-12 lg:col-span-10 min-w-0 min-h-0 flex flex-col'
+                : 'col-span-1  min-w-0'
+            }
+          >
+            <Push prompt />
+            <Outlet />
+          </main>
+          {!isChatRoute && <Rail />}
         </div>
       </div>
 
@@ -160,28 +185,26 @@ document.title=count?'('+count+') VibeChat':'VibeChat'
           >
             {toast.commenter_avatar_url || toast.commenter_nickname ? (
               <>
-                <Avatar
-                  name={toast.commenter_nickname}
-                  avatarUrl={toast.commenter_avatar_url}
-                  size="sm"
-                />
+                <Avatar name={toast.commenter_nickname} avatarUrl={toast.commenter_avatar_url} size="sm" />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-tight">
                     {toast.commenter_nickname}
-                    <span className="font-normal text-slate-600 dark:text-slate-400"> commented on your post</span>
+                    <span className="font-normal text-slate-600 dark:text-slate-400">
+                      {' '}
+                      commented on your post
+                    </span>
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
-                    {toast.content}
-                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">{toast.content}</p>
                 </div>
               </>
             ) : (
               <>
                 <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${toast.type === 'error'
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                    toast.type === 'error'
                       ? 'bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-400'
                       : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400'
-                    }`}
+                  }`}
                 >
                   {toast.type === 'error' ? <X size={14} /> : <Check size={14} />}
                 </div>
@@ -189,9 +212,7 @@ document.title=count?'('+count+') VibeChat':'VibeChat'
                   <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-tight">
                     {toast.title || 'Notification'}
                   </p>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                    {toast.message}
-                  </p>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{toast.message}</p>
                 </div>
               </>
             )}
@@ -207,27 +228,24 @@ document.title=count?'('+count+') VibeChat':'VibeChat'
         >
           <div className="flex justify-around items-center px-2 pt-2 pb-safe">
             {mobileLinks.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.exact}
-                className="flex-1"
-              >
+              <NavLink key={link.to} to={link.to} end={link.exact} className="flex-1">
                 {({ isActive }) => (
                   <div className="flex flex-col items-center gap-0.5 py-1">
                     <div
-                      className={`flex items-center justify-center w-10 h-7 rounded-lg transition-colors ${isActive
+                      className={`flex items-center justify-center w-10 h-7 rounded-lg transition-colors ${
+                        isActive
                           ? 'bg-indigo-600 text-white'
                           : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                        }`}
+                      }`}
                     >
                       <link.icon size={18} />
                     </div>
                     <span
-                      className={`text-[11px] font-semibold ${isActive
+                      className={`text-[11px] font-semibold ${
+                        isActive
                           ? 'text-indigo-600 dark:text-indigo-400'
                           : 'text-slate-600 dark:text-slate-400'
-                        }`}
+                      }`}
                     >
                       {link.label}
                     </span>
