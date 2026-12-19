@@ -1,4 +1,7 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import client from '../api/client'
+import useAuthStore from '../store/useAuthStore'
+import Avatar from '../components/Avatar'
+import {useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import usePostStore from '../store/usePostStore';
 import CreatePost from '../components/CreatePost';
@@ -7,7 +10,18 @@ import PostCard from '../components/PostCard';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import EmptyState from '../components/EmptyState';
 
+function People({q}){
+ const [people,set]=useState(null)
+ const open=useAuthStore(s=>s.openUserProfile)
+ useEffect(()=>{
+ const controller=new AbortController()
+ client.get('/people',{params:{q},signal:controller.signal}).then(r=>set(r.data)).catch(()=>{if(!controller.signal.aborted)set(false)})
+ return ()=>controller.abort()
+ },[q])
+ return <section className="surface-card p-4 rounded-xl">{people===null?'Searching?':people===false?'Search failed':!people.length?'No people found':people.map(p=><button key={p.id} className="flex gap-3 items-center p-2" onClick={()=>open(p.id)}><Avatar name={p.nickname} avatarUrl={p.avatar_url}/>{p.nickname} @{p.username}</button>)}</section>
+}
 export default function Home() {
+ const [tab,choose]=useState('Posts')
   const { 
     posts, 
     fetchPosts, 
@@ -54,7 +68,8 @@ export default function Home() {
       
 
       {/* Write Post Section */}
-      <CreatePost />
+       {searchQuery?<div className="flex gap-4">{['Posts','People'].map(t=><button key={t} className="font-bold aria-pressed:border-b-4 border-indigo-600" aria-pressed={tab===t} onClick={()=>choose(t)}>{t}</button>)}</div>:<CreatePost/>}
+ {searchQuery&&tab==='People'?<People key={searchQuery} q={searchQuery}/>:<>
  {!!pending?.length&&<div className="sticky top-24 z-30 h-0 text-center"><button className="btn-primary shadow-lg" onClick={refresh}>New posts ({pending.length})</button></div>}
  {error&&<button role="alert" className="surface-card rounded-xl p-4 w-full" onClick={refresh}>{error} Retry</button>}
 
@@ -88,6 +103,6 @@ export default function Home() {
           </div>
         )}
       </div>
-    </motion.div>
+    </>}</motion.div>
   );
 }

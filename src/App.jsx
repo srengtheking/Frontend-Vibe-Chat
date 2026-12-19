@@ -9,6 +9,7 @@ import Trending from './pages/Trending';
 import Profile from './pages/Profile';
 
 // Lazy Pages (Route-level code splitting)
+const Settings=lazy(()=>import('./pages/Settings'))
 const Notifications=lazy(()=>import('./pages/Notifications'))
 const PostDetails = lazy(() => import('./pages/PostDetails'));
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
@@ -260,7 +261,7 @@ export default function App() {
             <Route path="trending" element={<Trending />} />
             <Route path="chat" element={<Chat />} />
             <Route path="profile" element={<Profile />} />
-            <Route path="notifications" element={<Notifications/>}/><Route path="posts/:id" element={<PostDetails />} />
+            <Route path="settings" element={<Settings/>}/><Route path="notifications" element={<Notifications/>}/><Route path="posts/:id" element={<PostDetails />} />
           </Route>
 
           <Route path="/admin" element={<AdminLayout />}>

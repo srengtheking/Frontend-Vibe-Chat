@@ -1,3 +1,22 @@
+import {useEffect as useProfileEffect} from 'react'
+import client from '../api/client'
+import usePostStore from '../store/usePostStore'
+import PostCard from '../components/PostCard'
+import Settings from './Settings'
+
+function Timeline({id,photos}){
+ const items=usePostStore(s=>s.profilePosts)
+ const [page,advance]=useState(1),[more,next]=useState(false),[state,status]=useState('Loading?')
+ useProfileEffect(()=>{
+ const controller=new AbortController()
+ client.get('/guests/'+id+'/posts',{params:{page,photos:Number(photos)},signal:controller.signal}).then(({data})=>{
+ usePostStore.setState(s=>({profilePosts:page===1?data.data:[...s.profilePosts,...data.data]}))
+ next(page<data.meta.last_page);status(data.data.length?'':'Nothing shared yet')
+ }).catch(()=>{if(!controller.signal.aborted)status('Could not load profile posts')})
+ return ()=>controller.abort()
+ },[id,photos,page])
+ return <div className="space-y-4">{state||items.map(p=><PostCard post={p} key={p.id}/>)}{more&&<button className="btn-primary" onClick={()=>advance(page+1)}>View more</button>}</div>
+}
 import { useState } from 'react';
 import { Shield, Moon, Sun, Edit2, Check, AlertCircle } from 'lucide-react';
 import useAuthStore from '../store/useAuthStore';
@@ -7,7 +26,8 @@ import { AVATAR_COLORS, parseAvatarColor } from '../utils/avatarColors';
 export default function Profile() {
   const { guest, updateProfile, promoteToAdmin, darkMode, toggleDarkMode, error, loading } = useAuthStore();
 
-  const initialColor = parseAvatarColor(guest?.avatar_url, guest?.nickname);
+  const [tab,select]=useState('Posts'),[bio,describe]=useState(guest?.bio||'')
+ const initialColor = parseAvatarColor(guest?.avatar_url, guest?.nickname);
   const [nickname, setNickname] = useState(guest?.nickname || '');
   const [avatarColor, setAvatarColor] = useState(initialColor);
   const [adminKey, setAdminKey] = useState('');
@@ -20,7 +40,7 @@ export default function Profile() {
     setProfileSuccess(false);
     if (!nickname.trim()) return;
 
-    const success = await updateProfile(nickname.trim(), `solid:${avatarColor}`);
+    const success = await updateProfile(nickname.trim(), `solid:${avatarColor}`,bio);
     if (success) {
       setProfileSuccess(true);
       setTimeout(() => setProfileSuccess(false), 3000);
@@ -44,11 +64,11 @@ export default function Profile() {
 
   const hasChanges =
     nickname.trim() !== (guest?.nickname || '') ||
-    avatarColor !== initialColor;
+    avatarColor !== initialColor || bio!==(guest?.bio||'');
 
   return (
     <div className="max-w-2xl mx-auto space-y-6 pb-12">
-      {/* Profile Summary Card */}
+      <div className="h-36 rounded-t-2xl bg-indigo-700 -mb-12"/>
       <div className="surface-card rounded-2xl p-6">
         <div className="flex flex-col sm:flex-row items-center gap-5">
           <Avatar
@@ -67,13 +87,14 @@ export default function Profile() {
               )}
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-              Active and visible in chat rooms
+              {guest?.bio||'Active and visible in chat rooms'}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Settings Grid */}
+      <div className="flex gap-3">{['Posts','About','Photos'].map(t=><button className="px-3 font-semibold aria-pressed:border-b-4 border-indigo-600" key={t} aria-pressed={t===tab} onClick={()=>select(t)}>{t}</button>)}</div>
+ {tab!=='About'?guest&&<Timeline key={tab} id={guest.id} photos={tab==='Photos'}/>:<><Settings/>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Profile Edit Form */}
         <div className="surface-card rounded-2xl p-6 space-y-4">
@@ -81,7 +102,7 @@ export default function Profile() {
             <Edit2 size={16} className="text-indigo-600 dark:text-indigo-400" />
             Profile Settings
           </h2>
-          <form onSubmit={handleUpdateProfile} className="space-y-4">
+          <form onSubmit={handleUpdateProfile} className="space-y-4"><label>Bio<textarea className="input-base" maxLength={200} value={bio} onChange={e=>describe(e.target.value)}/></label>
             <div className="space-y-1.5">
               <label htmlFor="profile-nickname" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
                 Display Name
@@ -203,6 +224,7 @@ export default function Profile() {
           )}
         </div>
       </div>
+    </>}
     </div>
   );
 }

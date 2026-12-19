@@ -6,7 +6,7 @@ export const guestService = {
   login: (username, password) => 
     client.post('/login', { username, password }),
   getProfile: () => client.get('/guest'),
-  updateProfile: (nickname, avatarUrl) => client.put('/guest', { nickname, avatar_url: avatarUrl }),
+  updateProfile: (nickname, avatarUrl,bio) => client.put('/guest', { nickname, avatar_url: avatarUrl,bio }),
   getPublicProfile: (id) => client.get(`/guests/${id}`),
   getPublicPosts: (id, page = 1) => client.get(`/guests/${id}/posts?page=${page}`),
 };

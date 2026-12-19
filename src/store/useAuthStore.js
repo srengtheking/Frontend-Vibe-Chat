@@ -91,10 +91,10 @@ const useAuthStore = create((set, get) => ({
     }
   },
 
-  updateProfile: async (nickname, avatarUrl) => {
+  updateProfile: async (nickname, avatarUrl,bio) => {
     set({ loading: true, error: null });
     try {
-      const res = await guestService.updateProfile(nickname, avatarUrl);
+      const res = await guestService.updateProfile(nickname, avatarUrl,bio);
       const updatedGuest = res.data.guest;
       localStorage.setItem('guest_profile', JSON.stringify(updatedGuest));
       set({ guest: updatedGuest, loading: false });

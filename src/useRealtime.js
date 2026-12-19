@@ -30,12 +30,12 @@ export default function useRealtime(id,token){
  }
  if(kind==='PostDeleted'){
  const keep=p=>p.id!==key
- posts.setState(s=>({posts:s.posts.filter(keep),trendingPosts:s.trendingPosts.filter(keep),currentPost:s.currentPost?.id===key?null:s.currentPost,pending:s.pending?.filter(i=>i!==key)}))
+ posts.setState(s=>({profilePosts:s.profilePosts.filter(keep),posts:s.posts.filter(keep),trendingPosts:s.trendingPosts.filter(keep),currentPost:s.currentPost?.id===key?null:s.currentPost,pending:s.pending?.filter(i=>i!==key)}))
  return
  }
  if(kind.startsWith('Comment'))window.dispatchEvent(new CustomEvent('thread',{detail:key}))
  const state=posts.getState()
- if(![...state.posts,...state.trendingPosts,state.currentPost].some(p=>p?.id===key))return
+ if(![...state.profilePosts,...state.posts,...state.trendingPosts,state.currentPost].some(p=>p?.id===key))return
  try{const res=await client.get('/posts/'+key)
  if(active&&requests.get(key)===e.eventId)state.syncPost(res.data.data)
  }catch{/* Deleted while refreshing */}
@@ -58,7 +58,7 @@ export default function useRealtime(id,token){
  if(!chat.getState().activeGroupId)chat.getState().setUserTyping(d.userId,d.nickname,d.isTyping)
  })
  return ()=>{active=false;echo.connector.pusher.connection.unbind('connected',refresh);inbox.getState().reset();for(const name of ['feed','online',personal,direct])echo.leave(name)
- posts.setState({online:[],pending:[],posts:[],trendingPosts:[],currentPost:null,searchQuery:''})}
+ posts.setState({online:[],pending:[],posts:[],profilePosts:[],trendingPosts:[],currentPost:null,searchQuery:''})}
  },[id,token])
  useEffect(()=>{
  if(!id||!token)return

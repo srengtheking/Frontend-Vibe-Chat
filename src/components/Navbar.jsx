@@ -21,5 +21,5 @@ export default function Navbar({links}){
  <div className="absolute top-full right-0 max-h-[72dvh] overflow-auto w-96 max-w-full shadow-xl rounded-2xl"><Notifications compact close={()=>menu.current.open=false}/></div></details>
  <details className="relative" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}>
  <summary aria-label="Account" className="tool"><Avatar name={guest?.nickname} avatarUrl={guest?.avatar_url} size="sm"/></summary>
- <div className="popup"><Link to="/profile">Profile</Link><div className="flex items-center justify-between">Theme <ThemeToggle/></div><button onClick={logout}><LogOut size={16}/> Logout</button></div></details></header>
+ <div className="popup"><Link to="/profile">Profile</Link><Link to="/settings">Settings</Link><div className="flex items-center justify-between">Theme <ThemeToggle/></div><button onClick={logout}><LogOut size={16}/> Logout</button></div></details></header>
 }

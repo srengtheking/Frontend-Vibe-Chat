@@ -3,7 +3,7 @@ import { postService } from '../services/api';
 
 const usePostStore = create((set) => ({
   posts: [],
-  trendingPosts: [],
+  trendingPosts: [],profilePosts:[],
   currentPost: null,
   currentPage: 1,
   lastPage: 1,
@@ -77,7 +77,7 @@ const usePostStore = create((set) => ({
       const res = await postService.update(id, content);
       const updatedPost = res.data.data;
       set((state) => ({
-        posts: state.posts.map((post) => (post.id === id ? updatedPost : post)),
+        profilePosts:state.profilePosts.map(p=>p.id===id?updatedPost:p),posts: state.posts.map((post) => (post.id === id ? updatedPost : post)),
         currentPost: state.currentPost && state.currentPost.id === id ? updatedPost : state.currentPost,
       }));
       return true;
@@ -92,7 +92,7 @@ const usePostStore = create((set) => ({
     try {
       await postService.delete(id);
       set((state) => ({
-        posts: state.posts.filter((post) => post.id !== id),
+        profilePosts:state.profilePosts.filter(p=>p.id!==id),posts: state.posts.filter((post) => post.id !== id),
         currentPost: state.currentPost && state.currentPost.id === id ? null : state.currentPost,
       }));
       return true;
@@ -104,7 +104,7 @@ const usePostStore = create((set) => ({
 
   syncPost: post=>set(state=>{
  const merge=p=>p?.id===post.id?post:p
- return {posts:state.posts.map(merge),trendingPosts:state.trendingPosts.map(merge),currentPost:merge(state.currentPost)}
+ return {posts:state.posts.map(merge),profilePosts:state.profilePosts.map(merge),trendingPosts:state.trendingPosts.map(merge),currentPost:merge(state.currentPost)}
  }),
 }))
 export default usePostStore
