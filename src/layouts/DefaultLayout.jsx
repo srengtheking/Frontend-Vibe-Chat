@@ -7,15 +7,14 @@ import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import Avatar from '../components/Avatar';
 import useAuthStore from '../store/useAuthStore';
-import useChatStore from '../store/useChatStore';
-import useDirectMessageStore from '../store/useDirectMessageStore';
+import inbox from '../store/inbox'
+import Push from '../components/Push'
 import getEcho from '../utils/echo';
 
 export default function DefaultLayout() {
   const { guest, token } = useAuthStore();
-  const unreadTotal = useChatStore((s) => s.unreadTotal);
   useRealtime(guest?.id,token)
-  const dmConversations = useDirectMessageStore((s) => s.conversations);
+ const count=inbox(s=>s.count)
   const location = useLocation();
   const isChatRoute = location.pathname.startsWith('/chat');
 
@@ -25,10 +24,9 @@ export default function DefaultLayout() {
 
   // Sync document title with unread count
   useEffect(() => {
-    const dmUnread = dmConversations.reduce((acc, c) => acc + (c.unread_count || 0), 0);
-    const total = unreadTotal + dmUnread;
-    document.title = total > 0 ? `(${total > 99 ? '99+' : total}) VibeChat` : 'VibeChat';
-  }, [unreadTotal, dmConversations]);
+document.title=count?'('+count+') VibeChat':'VibeChat'
+ return ()=>{document.title='VibeChat'}
+ },[count])
 
   // Network online/offline listeners + auto-reconnect
   useEffect(() => {
@@ -145,7 +143,7 @@ export default function DefaultLayout() {
 
           {/* Main Content */}
           <main className={isChatRoute ? 'col-span-1 md:col-span-12 lg:col-span-10 min-w-0 min-h-0 flex flex-col' : 'col-span-1  min-w-0'}>
-            <Outlet />
+            <Push prompt/><Outlet />
           </main>{!isChatRoute && <Rail />}
         </div>
       </div>

@@ -203,7 +203,9 @@ export default function Chat() {
 
   // Handle ?room=<id> invite links
   useEffect(() => {
-    const roomParam = searchParams.get('room');
+    const dm=Number(searchParams.get('dm'))
+ if(dm){fetchDmMessages(dm);searchParams.delete('dm');setSearchParams(searchParams,{replace:true});return}
+ const roomParam = searchParams.get('room');
     if (roomParam && groups.length > 0) {
       const targetId = parseInt(roomParam, 10);
       const found = groups.find((g) => g.id === targetId);
@@ -214,7 +216,7 @@ export default function Chat() {
       searchParams.delete('room');
       setSearchParams(searchParams, { replace: true });
     }
-  }, [searchParams, setSearchParams, groups, setActiveChatReceiverId, setActiveGroupId]);
+  }, [fetchDmMessages,searchParams, setSearchParams, groups, setActiveChatReceiverId, setActiveGroupId]);
 
   // Fetch initial group list and messages
   useEffect(() => {

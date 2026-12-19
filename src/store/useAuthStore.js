@@ -1,3 +1,4 @@
+import client from '../api/client'
 import { create } from 'zustand';
 import { guestService, adminService } from '../services/api';
 
@@ -206,7 +207,14 @@ const useAuthStore = create((set, get) => ({
     });
   },
 
-  logout: () => {
+  logout: async () => {
+ const key='push-'+get().guest?.id,endpoint=localStorage.getItem(key)
+ if(endpoint){
+ try{const reg=await navigator.serviceWorker.getRegistration();const sub=await reg?.pushManager.getSubscription();await sub?.unsubscribe()}catch{/* Browser may have revoked permission */}
+ client.delete('/push/unsubscribe',{data:{endpoint},headers:{Authorization:'Bearer '+get().token}}).catch(()=>{})
+ localStorage.removeItem(key)
+ }
+
     localStorage.removeItem('guest_token');
     localStorage.removeItem('guest_profile');
     set({

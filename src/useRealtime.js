@@ -1,3 +1,4 @@
+import inbox from './store/inbox'
 import {useEffect} from 'react'
 import getEcho from './utils/echo'
 import posts from './store/usePostStore'
@@ -41,7 +42,10 @@ export default function useRealtime(id,token){
  })
  }
  const personal='user.'+id,direct='direct-chat.'+id
- echo.private(personal).listen('DirectChanged',e=>{
+ const refresh=()=>inbox.getState().load()
+ refresh()
+ echo.connector.pusher.connection.bind('connected',refresh)
+ echo.private(personal).listen('NotificationCreated',e=>{if(once(e))refresh()}).listen('DirectChanged',e=>{
  if(!once(e))return
  const s=dm.getState()
  if([e.sender,e.receiver].includes(s.activeChatReceiverId))s.fetchMessages(s.activeChatReceiverId)
@@ -53,7 +57,7 @@ export default function useRealtime(id,token){
  echo.join('online').here(online=>posts.setState({online})).joining(u=>posts.setState(s=>({online:[...(s.online||[]).filter(v=>v.id!==u.id),u]}))).leaving(u=>posts.setState(s=>({online:(s.online||[]).filter(v=>v.id!==u.id)}))).listenForWhisper('typing',d=>{
  if(!chat.getState().activeGroupId)chat.getState().setUserTyping(d.userId,d.nickname,d.isTyping)
  })
- return ()=>{active=false;for(const name of ['feed','online',personal,direct])echo.leave(name)
+ return ()=>{active=false;echo.connector.pusher.connection.unbind('connected',refresh);inbox.getState().reset();for(const name of ['feed','online',personal,direct])echo.leave(name)
  posts.setState({online:[],pending:[],posts:[],trendingPosts:[],currentPost:null,searchQuery:''})}
  },[id,token])
  useEffect(()=>{

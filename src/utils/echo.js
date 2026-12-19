@@ -33,7 +33,7 @@ export default function getEcho(token) {
     const PUSHER_CLUSTER = import.meta.env.VITE_PUSHER_APP_CLUSTER || 'ap1';
     
     // Auth URL defaults to local server broadcasting auth
-    const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+    const API_URL = import.meta.env.VITE_API_URL || 'https://vibechat-service.onrender.com/api';
 
     echoInstance = new Echo({
       broadcaster: 'pusher',
