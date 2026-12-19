@@ -1,5 +1,13 @@
+import {Button,Box,Stack,Typography,Popover,IconButton,Tooltip} from '@mui/material'
+import ThumbsUp from '@mui/icons-material/ThumbUpOutlined'
+import Heart from '@mui/icons-material/Favorite'
+import HandHeart from '@mui/icons-material/VolunteerActivism'
+import Laugh from '@mui/icons-material/SentimentVerySatisfied'
+import CircleAlert from '@mui/icons-material/AutoAwesome'
+import Frown from '@mui/icons-material/SentimentDissatisfied'
+import Angry from '@mui/icons-material/SentimentVeryDissatisfied'
 import { useState, useRef } from 'react';
-import { ThumbsUp, Heart, HandHeart, Laugh, Frown, Angry, CircleAlert } from 'lucide-react';
+
 import client from '../api/client';
 import usePostStore from '../store/usePostStore';
 const choices = {
@@ -13,12 +21,7 @@ const choices = {
 };
 function Badge({ name }) {
   const [Icon, color] = choices[name];
-  return (
-    <span title={name} className="rounded-full text-white p-1.5" style={{ background: color }}>
-      <Icon size={16} />
-    </span>
-  );
-}
+return <Box component="span" title={name} sx={{display:'inline-grid',placeItems:'center',height:28,width:28,borderRadius:'50%',bgcolor:color,color:'white'}}><Icon sx={{fontSize:17}}/></Box>}
 export default function Reactions({ post }) {
   const [open, set] = useState(false),
     timer = useRef(),
@@ -41,77 +44,16 @@ export default function Reactions({ post }) {
       lock(false);
     }
   }
-  return (
-    <div
-      className="relative"
-      onPointerLeave={(e) => {
-        if (e.pointerType === 'mouse') set(false);
-      }}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) set(false);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') set(false);
-      }}
-    >
-      <button
-        className="tool text-sm font-semibold"
-        disabled={busy}
-        aria-expanded={open}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          set(true);
-        }}
-        onPointerEnter={(e) => {
-          if (e.pointerType === 'mouse') set(true);
-        }}
-        onPointerDown={() => {
-          held.current = false;
-          timer.current = setTimeout(() => {
-            held.current = true;
-            set(true);
-          }, 420);
-        }}
-        onPointerCancel={() => clearTimeout(timer.current)}
-        onTouchEnd={() => clearTimeout(timer.current)}
-        onPointerUp={() => clearTimeout(timer.current)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-            e.preventDefault();
-            set(true);
-          }
-        }}
-        onClick={() => {
-          if (!held.current) choose(post.reaction || 'Like');
-        }}
-      >
-        {post.reaction ? <Badge name={post.reaction} /> : <ThumbsUp size={18} />}
-        {post.reaction || 'Like'}
-      </button>
-      {open && (
-        <div className="absolute bottom-full -left-4 flex surface-card rounded-full shadow-lg z-20">
-          {Object.keys(choices).map((name) => (
-            <button className="tool" key={name} aria-label={name} title={name} onClick={() => choose(name)}>
-              <Badge name={name} />
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-export function Summary({ post }) {
-  return (
-    post.likes_count > 0 && (
-      <div className="flex items-center gap-1 mt-3 text-sm">
-        {Object.entries(post.reactions || {})
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 3)
-          .map(([name]) => (
-            <Badge key={name} name={name} />
-          ))}{' '}
-        {post.likes_count}
-      </div>
-    )
-  );
-}
+const trigger=useRef(null),leave=useRef()
+const show=()=>{clearTimeout(leave.current);set(true)}
+const hide=()=>{leave.current=setTimeout(()=>set(false),140)}
+return <>
+<Button ref={trigger} disabled={busy} aria-expanded={open} aria-haspopup="true" color={post.reaction?'primary':'inherit'} startIcon={post.reaction?<Badge name={post.reaction}/>:<ThumbsUp/>}
+onPointerEnter={e=>{if(e.pointerType==='mouse')show()}} onPointerLeave={e=>{if(e.pointerType==='mouse')hide()}}
+onContextMenu={e=>{e.preventDefault();show()}} onPointerDown={()=>{held.current=false;timer.current=setTimeout(()=>{held.current=true;show()},420)}} onPointerCancel={()=>clearTimeout(timer.current)} onPointerUp={()=>clearTimeout(timer.current)} onTouchEnd={()=>clearTimeout(timer.current)}
+onKeyDown={e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();show()}if(e.key==='Escape')set(false)}}
+onClick={()=>{if(!held.current)choose(post.reaction||'Like')}}>{post.reaction||'Like'}</Button>
+<Popover disableAutoFocus disableEnforceFocus disableRestoreFocus disableScrollLock open={open} anchorEl={()=>trigger.current} onClose={()=>set(false)} anchorOrigin={{vertical:'top',horizontal:'left'}} transformOrigin={{vertical:'bottom',horizontal:'left'}} sx={{pointerEvents:'none'}} slotProps={{paper:{onMouseEnter:show,onMouseLeave:hide,sx:{pointerEvents:'auto',display:'flex',flexWrap:'wrap',p:.25,borderRadius:4,boxShadow:'0 4px 20px #0002'}}}}>
+{Object.keys(choices).map(name=><Tooltip key={name} title={name}><IconButton aria-label={name} sx={{p:.5}} onClick={()=>choose(name)}><Badge name={name}/></IconButton></Tooltip>)}</Popover>
+</>}
+export function Summary({post}){return post.likes_count>0&&<Stack direction="row" sx={{gap:.5,mt:1.5,alignItems:'center'}}>{Object.entries(post.reactions||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([name])=><Badge key={name} name={name}/>)}<Typography variant="body2" color="text.secondary">{post.likes_count}</Typography></Stack>}

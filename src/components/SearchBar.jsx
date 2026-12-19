@@ -1,6 +1,9 @@
+import {Box,TextField,InputAdornment,IconButton,Paper,List,ListSubheader,ListItemButton,Typography} from '@mui/material'
+import Search from '@mui/icons-material/Search'
+import Close from '@mui/icons-material/Close'
 import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import { Search, X } from 'lucide-react';
+
 import auth from '../store/useAuthStore';
 import usePostStore from '../store/usePostStore';
 
@@ -32,59 +35,6 @@ export default function SearchBar() {
     setSearchQuery('');
   };
 
-  return (
-    <div
-      className="relative"
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) show(false);
-      }}
-    >
-      {focus && !localValue && recent.length > 0 && (
-        <div className="popup left-0">
-          <strong>Recent searches</strong>
-          {recent.map((v) => (
-            <button
-              key={v}
-              className="truncate"
-              onClick={() => {
-                setLocalValue(v);
-                navigate('/');
-                show(false);
-              }}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
-      )}
-      <Search
-        size={18}
-        aria-hidden="true"
-        className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
-      />
-      <input
-        type="search"
-        maxLength={100}
-        onFocus={() => show(true)}
-        aria-label="Search posts or nicknames"
-        value={localValue}
-        onChange={(e) => {
-          setLocalValue(e.target.value);
-          navigate('/');
-        }}
-        placeholder="Search"
-        className="input-base pl-12 pr-12 py-3 rounded-2xl text-base placeholder:text-[var(--text-muted)] [&::-webkit-search-cancel-button]:hidden"
-      />
-      {localValue && (
-        <button
-          type="button"
-          onClick={handleClear}
-          aria-label="Clear search"
-          className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-        >
-          <X size={16} aria-hidden="true" />
-        </button>
-      )}
-    </div>
-  );
-}
+return <Box sx={{position:'relative'}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))show(false)}}>
+<TextField type="search" placeholder="Search" value={localValue} onFocus={()=>show(true)} onChange={e=>{setLocalValue(e.target.value);navigate('/')}} slotProps={{htmlInput:{maxLength:100,'aria-label':'Search posts or nicknames'},input:{startAdornment:<InputAdornment position="start"><Search fontSize="small"/></InputAdornment>,endAdornment:localValue?<IconButton edge="end" aria-label="Clear search" onClick={handleClear}><Close fontSize="small"/></IconButton>:null}}} sx={{'& .MuiOutlinedInput-root':{borderRadius:6,bgcolor:'action.hover',pl:{xs:1,sm:2}},'& input::-webkit-search-cancel-button':{display:'none'}}}/>
+{focus&&!localValue&&recent.length>0&&<Paper sx={{position:'absolute',top:'100%',mt:1,width:1,minWidth:180,zIndex:2}}><List subheader={<ListSubheader>Recent searches</ListSubheader>}>{recent.map(v=><ListItemButton key={v} onClick={()=>{setLocalValue(v);navigate('/');show(false)}}><Typography noWrap>{v}</Typography></ListItemButton>)}</List></Paper>}</Box>}

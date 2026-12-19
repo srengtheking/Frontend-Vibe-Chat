@@ -1,5 +1,23 @@
 import { useEffect, useRef } from 'react';
-import { Paperclip, Mic, Send, X, Reply, Pencil, FileText } from 'lucide-react';
+import {
+  Alert,
+  Box,
+  Button,
+  IconButton,
+  LinearProgress,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+  Tooltip,
+} from '@mui/material';
+import AttachFile from '@mui/icons-material/AttachFile';
+import Mic from '@mui/icons-material/Mic';
+import Send from '@mui/icons-material/Send';
+import Close from '@mui/icons-material/Close';
+import Reply from '@mui/icons-material/Reply';
+import Edit from '@mui/icons-material/EditOutlined';
+import InsertDriveFile from '@mui/icons-material/InsertDriveFileOutlined';
 
 const formatDuration = (secs) => {
   const m = Math.floor(secs / 60);
@@ -31,209 +49,120 @@ export default function ChatInput({
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  // Auto-grow textarea
   useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+    const element = textareaRef.current;
+    if (!element) return;
+    element.style.height = 'auto';
+    element.style.height = `${Math.min(element.scrollHeight, 140)}px`;
   }, [text]);
 
-  // Focus input when replying or editing
   useEffect(() => {
-    if (replyingTo || editingMessage) {
-      textareaRef.current?.focus();
-    }
+    if (replyingTo || editingMessage) textareaRef.current?.focus();
   }, [replyingTo, editingMessage]);
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      onSubmit(e);
+  const handleKeyDown = (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      onSubmit(event);
     }
   };
 
   return (
-    <div className="px-3 sm:px-4 pt-2.5 pb-safe border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 space-y-2">
-      {/* Reply or Edit Context Banner */}
+    <Stack spacing={1} sx={{ px: { xs: 1.5, sm: 2 }, pt: 1.5, pb: 'max(12px, env(safe-area-inset-bottom))', borderTop: 1, borderColor: 'divider', bgcolor: 'background.paper', flexShrink: 0 }}>
       {replyingTo && (
-        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border-l-2 border-indigo-600 text-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <Reply size={14} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
-            <div className="min-w-0">
-              <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-                Replying to {(replyingTo.sender || replyingTo.guest)?.nickname || 'Message'}
-              </p>
-              <p className="text-slate-600 dark:text-slate-400 truncate">
-                {replyingTo.content || 'Attachment'}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onCancelReply}
-            aria-label="Cancel reply"
-            className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 cursor-pointer"
-          >
-            <X size={14} />
-          </button>
-        </div>
+        <Paper sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, p: 1, borderLeft: 2, borderColor: 'primary.main', bgcolor: 'action.hover' }}>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+            <Reply color="primary" fontSize="small" />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="caption" fontWeight={700} noWrap>Replying to {(replyingTo.sender || replyingTo.guest)?.nickname || 'Message'}</Typography>
+              <Typography variant="caption" color="text.secondary" display="block" noWrap>{replyingTo.content || 'Attachment'}</Typography>
+            </Box>
+          </Stack>
+          <IconButton aria-label="Cancel reply" onClick={onCancelReply}><Close /></IconButton>
+        </Paper>
       )}
-
       {editingMessage && (
-        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border-l-2 border-indigo-600 text-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <Pencil size={14} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
-            <div className="min-w-0">
-              <p className="font-semibold text-slate-900 dark:text-slate-100">Editing message</p>
-              <p className="text-slate-600 dark:text-slate-400 truncate">{editingMessage.content}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onCancelEdit}
-            aria-label="Cancel edit"
-            className="p-1 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900 text-slate-500 cursor-pointer"
-          >
-            <X size={14} />
-          </button>
-        </div>
+        <Paper sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, p: 1, borderLeft: 2, borderColor: 'primary.main', bgcolor: 'action.selected' }}>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+            <Edit color="primary" fontSize="small" />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="caption" fontWeight={700}>Editing message</Typography>
+              <Typography variant="caption" color="text.secondary" display="block" noWrap>{editingMessage.content}</Typography>
+            </Box>
+          </Stack>
+          <IconButton aria-label="Cancel edit" onClick={onCancelEdit}><Close /></IconButton>
+        </Paper>
       )}
-
-      {/* Selected File Preview + Upload Progress */}
       {selectedFile && (
-        <div className="p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl space-y-2 max-w-sm">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {fileType === 'video' && filePreview ? (
-                <video src={filePreview} className="w-11 h-11 object-cover rounded-lg bg-black shrink-0" />
-              ) : fileType === 'image' && filePreview ? (
-                <img src={filePreview} alt="Upload preview" className="w-11 h-11 object-cover rounded-lg bg-slate-200 shrink-0" />
-              ) : (
-                <div className="w-11 h-11 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                  <FileText size={20} />
-                </div>
-              )}
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
-                  {selectedFile.name}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {(selectedFile.size / 1024).toFixed(0)} KB
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onClearFile}
-              aria-label="Remove attachment"
-              className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 cursor-pointer"
-            >
-              <X size={16} />
-            </button>
-          </div>
-
-          {typeof uploadProgress === 'number' && (
-            <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-indigo-600 transition-all duration-150"
-                style={{ width: `${uploadProgress}%` }}
-              />
-            </div>
-          )}
-        </div>
+        <Paper sx={{ p: 1.25, maxWidth: 360 }}>
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            {filePreview && fileType === 'video' ? (
+              <Box component="video" src={filePreview} sx={{ width: 44, height: 44, objectFit: 'cover', bgcolor: 'common.black', borderRadius: 1 }} />
+            ) : filePreview && fileType === 'image' ? (
+              <Box component="img" src={filePreview} alt="Upload preview" sx={{ width: 44, height: 44, objectFit: 'cover', bgcolor: 'action.hover', borderRadius: 1 }} />
+            ) : <InsertDriveFile color="primary" />}
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography variant="caption" fontWeight={700} noWrap display="block">{selectedFile.name}</Typography>
+              <Typography variant="caption" color="text.secondary">{(selectedFile.size / 1024).toFixed(0)} KB</Typography>
+            </Box>
+            <IconButton aria-label="Remove attachment" onClick={onClearFile}><Close /></IconButton>
+          </Stack>
+          {typeof uploadProgress === 'number' && <LinearProgress variant="determinate" value={uploadProgress} sx={{ mt: 1 }} />}
+        </Paper>
       )}
-
-      {/* Recording Bar or Standard Input */}
       {isRecording ? (
-        <div className="flex items-center justify-between bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-xl py-2.5 px-3.5 text-red-700 dark:text-red-300">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse shrink-0" />
-            <span className="text-xs font-semibold truncate">Recording voice note</span>
-            <span className="text-sm font-mono font-semibold pl-1 shrink-0">
-              {formatDuration(recordingSeconds)}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onCancelRecording}
-              className="px-3 py-1.5 rounded-lg hover:bg-red-100 dark:hover:bg-red-900 text-xs font-semibold cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={onStopRecording}
-              className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-xs cursor-pointer"
-            >
-              Send
-            </button>
-          </div>
-        </div>
+        <Alert severity="error" action={
+          <Stack direction="row">
+            <Button color="inherit" onClick={onCancelRecording}>Cancel</Button>
+            <Button color="inherit" onClick={onStopRecording}>Send</Button>
+          </Stack>
+        }>
+          Recording voice note · {formatDuration(recordingSeconds)}
+        </Alert>
       ) : (
-        <form onSubmit={onSubmit} className="flex items-end gap-2">
+        <Stack component="form" direction="row" spacing={1} alignItems="flex-end" onSubmit={onSubmit}>
           <input
             type="file"
             ref={fileInputRef}
             accept="image/*,video/*,.pdf,.txt,.zip,.doc,.docx"
             onChange={onFileSelect}
-            className="hidden"
+            hidden
           />
-
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={disabled || Boolean(editingMessage)}
-            aria-label="Attach file"
-            title="Attach image, video, or file"
-            className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-          >
-            <Paperclip size={18} />
-          </button>
-
-          <textarea
-            ref={textareaRef}
-            rows={1}
+          <Tooltip title="Attach image, video, or file">
+            <span>
+              <IconButton
+                type="button"
+                aria-label="Attach file"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={disabled || Boolean(editingMessage)}
+                sx={{ bgcolor: 'action.hover' }}
+              ><AttachFile /></IconButton>
+            </span>
+          </Tooltip>
+          <TextField
+            inputRef={textareaRef}
+            multiline
+            minRows={1}
+            maxRows={5}
             value={text}
             onChange={onTextChange}
             onKeyDown={handleKeyDown}
-            placeholder={
-              editingMessage
-                ? 'Edit your message...'
-                : selectedFile
-                ? 'Add a caption...'
-                : 'Message... (Enter to send, Shift+Enter for new line)'
-            }
-            aria-label="Message input"
-            maxLength={1000}
+            placeholder={editingMessage ? 'Edit your message...' : selectedFile ? 'Add a caption...' : 'Message... (Enter to send, Shift+Enter for new line)'}
+            inputProps={{ 'aria-label': 'Message input', maxLength: 1000 }}
             disabled={disabled}
-            className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400 text-sm resize-none leading-snug min-w-0 focus:outline-none focus:border-indigo-600"
+            sx={{ flex: 1, minWidth: 0, '& .MuiOutlinedInput-root': { bgcolor: 'action.hover' } }}
           />
-
           {!text.trim() && !selectedFile && !editingMessage ? (
-            <button
-              type="button"
-              onClick={onStartRecording}
-              disabled={disabled}
-              aria-label="Record voice message"
-              title="Record voice message"
-              className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-indigo-600 dark:text-indigo-400 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-            >
-              <Mic size={18} />
-            </button>
+            <Tooltip title="Record voice message">
+              <span><IconButton type="button" aria-label="Record voice message" onClick={onStartRecording} disabled={disabled} color="primary"><Mic /></IconButton></span>
+            </Tooltip>
           ) : (
-            <button
-              type="submit"
-              disabled={disabled || (!text.trim() && !selectedFile)}
-              aria-label={editingMessage ? 'Save edit' : 'Send message'}
-              className="w-10 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer disabled:opacity-50"
-            >
-              <Send size={18} />
-            </button>
+            <Tooltip title={editingMessage ? 'Save edit' : 'Send message'}>
+              <span><IconButton type="submit" aria-label={editingMessage ? 'Save edit' : 'Send message'} disabled={disabled || (!text.trim() && !selectedFile)} color="primary"><Send /></IconButton></span>
+            </Tooltip>
           )}
-        </form>
+        </Stack>
       )}
-    </div>
+    </Stack>
   );
 }

@@ -1,6 +1,10 @@
+import {Card,ButtonBase,Typography,Dialog,DialogTitle,IconButton,Box,DialogContent,Stack,FormControlLabel,Switch,TextField,Alert,DialogActions,Tooltip,Button} from '@mui/material'
+import Close from '@mui/icons-material/Close'
+import Attach from '@mui/icons-material/AddPhotoAlternateOutlined'
+import Send from '@mui/icons-material/Send'
 import { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Send, AlertCircle, Image, X } from 'lucide-react';
+
+
 import useAuthStore from '../store/useAuthStore';
 import usePostStore from '../store/usePostStore';
 import Avatar from './Avatar';
@@ -20,17 +24,9 @@ export default function CreatePost() {
   const [isFocused, setIsFocused] = useState(false);
 
   const fileInputRef = useRef(null);
-  const dialog = useRef(null);
+  const [open,setOpen]=useState(false)
   const [anonymous, setAnonymous] = useState(false);
   const textareaRef = useRef(null);
-
-  // Auto-grow the textarea with its content
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
-  }, [content, isFocused]);
 
   const toast = (type, title, message) =>
     window.dispatchEvent(new CustomEvent('app-toast', { detail: { type, title, message } }));
@@ -85,7 +81,7 @@ export default function CreatePost() {
 
     if (success) {
       reset();
-      dialog.current.close();
+      setOpen(false);
     }
   };
 
@@ -98,152 +94,18 @@ export default function CreatePost() {
   const remaining = MAX_LENGTH - content.length;
   const nearLimit = remaining <= 100;
 
-  return (
-    <div className="surface-card rounded-2xl p-4 sm:p-5">
-      <button
-        className="flex w-full gap-3 items-center text-[var(--text-secondary)]"
-        onClick={() => {
-          dialog.current.showModal();
-          textareaRef.current.focus();
-        }}
-      >
-        <Avatar name={guest?.nickname} avatarUrl={guest?.avatar_url} />
-        What's on your mind?
-      </button>
-      <dialog aria-label="Create post" ref={dialog} className="w-lg p-4 sm:p-5">
-        <div className="flex items-center justify-between mb-4">
-          <b>Create post</b>
-          <button
-            className="tool"
-            aria-label="Close"
-            onClick={() => {
-              dialog.current.querySelector('video')?.pause();
-              dialog.current.close();
-            }}
-          >
-            <X />
-          </button>
-        </div>
-        <label className="flex gap-2 items-center min-h-10">
-          <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
-          Post anonymously
-        </label>
-        <form onSubmit={handleSubmit}>
-          <div className="flex gap-3 items-start">
-            <Avatar name={guest?.nickname} avatarUrl={guest?.avatar_url} size="md" />
-
-            <div className="flex-1 min-w-0">
-              <label htmlFor="create-post-input" className="sr-only">
-                Write a post
-              </label>
-              <textarea
-                id="create-post-input"
-                ref={textareaRef}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                onFocus={() => setIsFocused(true)}
-                onKeyDown={handleKeyDown}
-                placeholder={mediaFile ? 'Add a description (optional)' : 'Write a post'}
-                rows={expanded ? 3 : 1}
-                maxLength={MAX_LENGTH}
-                className="w-full bg-transparent border-0 resize-none focus:outline-none text-base leading-relaxed py-2 text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-              />
-
-              {mediaPreview && (
-                <div className="relative mt-2 rounded-xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] max-w-md">
-                  {mediaType === 'video' ? (
-                    <video
-                      src={mediaPreview[0]}
-                      controls
-                      className="w-full max-h-72 object-contain bg-black"
-                    />
-                  ) : (
-                    mediaPreview.map((url) => (
-                      <img
-                        key={url}
-                        src={url}
-                        alt="Upload preview"
-                        className="w-full max-h-72 object-cover"
-                      />
-                    ))
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleRemoveMedia}
-                    aria-label="Remove attachment"
-                    className="absolute top-2 right-2 w-10 h-10 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white flex items-center justify-center cursor-pointer"
-                  >
-                    <X size={16} aria-hidden="true" />
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <input
-            type="file"
-            multiple
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            accept="image/*,video/*"
-            className="hidden"
-            aria-hidden="true"
-            tabIndex={-1}
-          />
-
-          <AnimatePresence>
-            {error && (
-              <motion.div
-                role="alert"
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="flex items-center gap-2 text-[var(--error)] text-sm mt-3 px-1"
-              >
-                <AlertCircle size={16} aria-hidden="true" />
-                <span>{error}</span>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Action bar is always visible so the way to post is obvious */}
-          <div className="flex items-center justify-between mt-3 pt-3 border-t border-[var(--border-subtle)]">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Attach image or video"
-              title="Attach image or video"
-              className="w-10 h-10 flex items-center justify-center rounded-xl text-[var(--accent-text)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-            >
-              <Image size={20} aria-hidden="true" />
-            </button>
-
-            <div className="flex items-center gap-1 sm:gap-3">
-              {expanded && (
-                <span
-                  className={`text-xs tabular-nums ${nearLimit ? 'text-[var(--warning)] font-semibold' : 'text-[var(--text-muted)]'}`}
-                  aria-live="polite"
-                >
-                  {remaining}
-                </span>
-              )}
-              {(content.trim() || mediaFile) && (
-                <button
-                  type="button"
-                  onClick={reset}
-                  className="min-h-10 px-3 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                >
-                  Cancel
-                </button>
-              )}
-              <button type="submit" disabled={!canPost} className="btn-primary min-h-10 px-5">
-                <Send size={14} aria-hidden="true" />
-                {loading ? 'Posting' : 'Post'}
-              </button>
-            </div>
-          </div>
-        </form>
-      </dialog>
-    </div>
-  );
-}
+return <Card sx={{p:2}}>
+<ButtonBase onClick={()=>setOpen(true)} sx={{width:1,justifyContent:'flex-start',gap:1.5,borderRadius:1,textAlign:'left'}}><Avatar name={guest?.nickname} avatarUrl={guest?.avatar_url}/><Typography sx={{bgcolor:'action.hover',borderRadius:5,py:1,px:2,flex:1,color:'text.secondary'}}>What's on your mind?</Typography></ButtonBase>
+<Dialog open={open} onClose={()=>setOpen(false)} aria-labelledby="composer-title">
+<DialogTitle id="composer-title" sx={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>Create post<IconButton aria-label="Close" onClick={()=>setOpen(false)}><Close/></IconButton></DialogTitle>
+<Box component="form" onSubmit={handleSubmit}>
+<DialogContent sx={{pt:0}}>
+<Stack spacing={2}>
+<Stack direction="row" sx={{alignItems:'center',gap:1.5}}><Avatar name={guest?.nickname} avatarUrl={guest?.avatar_url}/><FormControlLabel label="Post anonymously" control={<Switch checked={anonymous} onChange={e=>setAnonymous(e.target.checked)}/>}/></Stack>
+<TextField autoFocus multiline minRows={3} maxRows={9} inputRef={textareaRef} value={content} onChange={e=>setContent(e.target.value)} onKeyDown={handleKeyDown} onFocus={()=>setIsFocused(true)} placeholder={mediaFile?'Add a description (optional)':'Write a post'} slotProps={{htmlInput:{maxLength:MAX_LENGTH,'aria-label':'Write a post'}}}/>
+{mediaPreview&&<Box sx={{position:'relative'}}>{mediaType==='video'?<Box component="video" controls src={mediaPreview[0]} sx={{width:1}}/>:mediaPreview.map(url=><Box key={url} component="img" src={url} alt="Upload preview" sx={{width:1,maxHeight:288,objectFit:'contain'}}/>)}<IconButton aria-label="Remove attachment" onClick={handleRemoveMedia} sx={{position:'absolute',right:8,top:8,bgcolor:'background.paper','&:hover':{bgcolor:'background.paper'}}}><Close/></IconButton></Box>}
+<input hidden multiple type="file" accept="image/*,video/*" onChange={handleFileChange} ref={fileInputRef}/>
+{error&&<Alert severity="error">{error}</Alert>}</Stack>
+</DialogContent>
+<DialogActions sx={{flexWrap:'wrap'}}><Tooltip title="Attach image or video"><IconButton aria-label="Attach image or video" color="primary" onClick={()=>fileInputRef.current?.click()}><Attach/></IconButton></Tooltip>
+{expanded&&<Typography aria-live="polite" variant="caption" color={nearLimit?'warning.main':'text.secondary'}>{remaining}</Typography>}<Box sx={{flex:1}}/>{(content.trim()||mediaFile)&&<Button onClick={reset}>Cancel</Button>}<Button disabled={!canPost} variant="contained" type="submit" endIcon={<Send/>}>{loading?'Posting':'Post'}</Button></DialogActions></Box></Dialog></Card>}

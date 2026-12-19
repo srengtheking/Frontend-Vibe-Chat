@@ -1,18 +1,28 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import {
-  Shield,
-  Search,
-  Trash2,
-  ChevronLeft,
-  ChevronRight,
-  MessageSquare,
-  Heart,
-  AlertCircle,
-} from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { adminService, postService } from '../services/api';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  IconButton,
+  InputAdornment,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material';
+import Search from '@mui/icons-material/Search';
+import Delete from '@mui/icons-material/DeleteOutlined';
+import Favorite from '@mui/icons-material/FavoriteBorder';
+import Forum from '@mui/icons-material/ForumOutlined';
 import usePostStore from '../store/usePostStore';
+import { adminService, postService } from '../services/api';
 
 export default function AdminPosts() {
   const [posts, setPosts] = useState([]);
@@ -21,6 +31,7 @@ export default function AdminPosts() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState(null);
+  const [error, setError] = useState('');
 
   const loadPosts = async (currentPage = 1, currentSearch = '') => {
     setLoading(true);
@@ -29,8 +40,10 @@ export default function AdminPosts() {
       setPosts(res.data.data);
       setPage(res.data.meta.current_page);
       setLastPage(res.data.meta.last_page);
+      setError('');
     } catch (err) {
       console.error('Failed to load posts', err);
+      setError('Could not load posts. Try again.');
     } finally {
       setLoading(false);
     }
@@ -41,8 +54,8 @@ export default function AdminPosts() {
     return () => clearTimeout(timer);
   }, [page, search]);
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
+  const handleSearchSubmit = (event) => {
+    event.preventDefault();
     setPage(1);
     loadPosts(1, search);
   };
@@ -52,153 +65,76 @@ export default function AdminPosts() {
     setDeletingId(id);
     try {
       await postService.delete(id);
-      setPosts(posts.filter((post) => post.id !== id));
-
-      // Also update post store state in case they navigate back
-      usePostStore.setState((state) => ({
-        posts: state.posts.filter((p) => p.id !== id),
-      }));
+      setPosts((current) => current.filter((post) => post.id !== id));
+      usePostStore.setState((state) => ({ posts: state.posts.filter((post) => post.id !== id) }));
     } catch {
-      alert('Failed to delete post.');
+      setError('Failed to delete post.');
     } finally {
       setDeletingId(null);
     }
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="space-y-6 max-w-3xl mx-auto pb-12"
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Shield className="text-indigo-600 dark:text-indigo-400" size={24} />
-          <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">Post Moderation</h1>
-        </div>
-        <Link
-          to="/admin"
-          className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-400 transition-all"
-        >
-          Back to Dashboard
-        </Link>
-      </div>
-
-      {/* Search Bar */}
-      <form onSubmit={handleSearchSubmit} className="flex gap-2">
-        <div className="relative flex-1">
-          <Search size={18} className="absolute left-4 top-3.5 text-slate-400 dark:text-slate-600" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by post content or author nickname..."
-            className="w-full pl-12 pr-4 py-3 rounded-2xl bg-white/40 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white transition-all text-sm"
-          />
-        </div>
-        <button
-          type="submit"
-          className="px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition-all shadow-md shadow-indigo-500/10 cursor-pointer"
-        >
-          Search
-        </button>
-      </form>
-
-      {/* Moderation List */}
-      <div className="space-y-4">
-        {loading ? (
-          <div className="flex items-center justify-center min-h-[20rem]">
-            <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-          </div>
-        ) : posts.length > 0 ? (
-          posts.map((post) => (
-            <div
-              key={post.id}
-              className="surface-card rounded-2xl p-5 border border-slate-100 dark:border-slate-800/50 flex justify-between gap-4 items-start"
-            >
-              <div className="space-y-2 flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
-                    {post.guest?.nickname || 'Unknown Guest'}
-                  </span>
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
-                    ID: {post.id}
-                  </span>
-                </div>
-                {post.content && (
-                  <p className="text-slate-600 dark:text-slate-300 text-sm break-words leading-relaxed whitespace-pre-wrap">
-                    {post.content}
-                  </p>
-                )}
-                {post.media_url && (
-                  <div className="rounded-xl overflow-hidden border border-slate-100 dark:border-slate-800 bg-slate-100/30 dark:bg-slate-900/10 max-h-48 max-w-sm flex items-center justify-center mt-2">
-                    {post.media_type === 'video' ? (
-                      <video
-                        src={post.media_url}
-                        controls
-                        className="w-full max-h-48 object-contain bg-black"
-                      />
-                    ) : (
-                      <img
-                        src={post.media_url}
-                        alt="Post media attachment"
-                        className="w-full max-h-48 object-contain bg-slate-900/5 dark:bg-black/5"
-                      />
-                    )}
-                  </div>
-                )}
-                <div className="flex gap-4 text-xs text-slate-500 dark:text-slate-500 pt-1">
-                  <span className="flex items-center gap-1">
-                    <Heart size={14} /> {post.likes_count} likes
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <MessageSquare size={14} /> {post.comments_count} comments
-                  </span>
-                  <span>{new Date(post.created_at).toLocaleDateString()}</span>
-                </div>
-              </div>
-
-              <button
-                onClick={() => handleDeletePost(post.id)}
-                disabled={deletingId === post.id}
-                className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 hover:bg-rose-500 hover:text-white flex items-center justify-center transition-all shrink-0 cursor-pointer disabled:opacity-50"
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          ))
-        ) : (
-          <div className="surface-card rounded-3xl p-12 text-center text-slate-400 dark:text-slate-600 space-y-2">
-            <AlertCircle size={36} className="mx-auto stroke-1" />
-            <p className="text-sm">No posts found.</p>
-          </div>
-        )}
-      </div>
-
-      {/* Pagination */}
+    <Stack spacing={2} sx={{ pb: 4 }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} gap={1}>
+        <Typography variant="h5" component="h1">Post Moderation</Typography>
+        <Button component={Link} to="/admin">Back to Dashboard</Button>
+      </Stack>
+      <Box component="form" onSubmit={handleSearchSubmit} sx={{ display: 'flex', gap: 1 }}>
+        <TextField
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search by post content or author nickname..."
+          slotProps={{ input: { startAdornment: <InputAdornment position="start"><Search /></InputAdornment> } }}
+          inputProps={{ 'aria-label': 'Search posts' }}
+        />
+        <Button type="submit" variant="contained">Search</Button>
+      </Box>
+      {error && <Alert severity="error" action={<Button color="inherit" onClick={() => loadPosts(page, search)}>Retry</Button>}>{error}</Alert>}
+      <TableContainer component={Card}>
+        <Table aria-label="Posts for moderation">
+          <TableHead><TableRow><TableCell>Post</TableCell><TableCell>Activity</TableCell><TableCell align="right">Actions</TableCell></TableRow></TableHead>
+          <TableBody>
+            {loading ? (
+              <TableRow><TableCell colSpan={3}>Loading posts...</TableCell></TableRow>
+            ) : posts.length ? posts.map((post) => (
+              <TableRow key={post.id} hover>
+                <TableCell sx={{ minWidth: 200, maxWidth: 520 }}>
+                  <Typography variant="subtitle2">{post.guest?.nickname || 'Unknown Guest'}</Typography>
+                  <Typography variant="caption" color="text.secondary">ID: {post.id} · {new Date(post.created_at).toLocaleDateString()}</Typography>
+                  {post.content && <Typography sx={{ mt: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{post.content}</Typography>}
+                  {post.media_url && (post.media_type === 'video' ? (
+                    <Box component="video" src={post.media_url} controls sx={{ mt: 1, width: 1, maxWidth: 320, maxHeight: 192, bgcolor: 'common.black' }} />
+                  ) : (
+                    <Box component="img" src={post.media_url} alt="Post media attachment" sx={{ mt: 1, maxWidth: 320, maxHeight: 192, objectFit: 'contain' }} />
+                  ))}
+                </TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                  <Stack direction="row" spacing={1} alignItems="center"><Favorite fontSize="small" />{post.likes_count}</Stack>
+                  <Stack direction="row" spacing={1} alignItems="center"><Forum fontSize="small" />{post.comments_count}</Stack>
+                </TableCell>
+                <TableCell align="right">
+                  <IconButton
+                    color="error"
+                    aria-label={`Delete post ${post.id}`}
+                    onClick={() => handleDeletePost(post.id)}
+                    disabled={deletingId === post.id}
+                  ><Delete /></IconButton>
+                </TableCell>
+              </TableRow>
+            )) : (
+              <TableRow><TableCell colSpan={3} align="center">No posts found.</TableCell></TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
       {lastPage > 1 && (
-        <div className="flex justify-center items-center gap-4 pt-4">
-          <button
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 transition-all disabled:opacity-40 cursor-pointer"
-          >
-            <ChevronLeft size={16} className="text-slate-600 dark:text-slate-400" />
-          </button>
-          <span className="text-sm text-slate-600 dark:text-slate-400 font-semibold">
-            Page {page} of {lastPage}
-          </span>
-          <button
-            onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
-            disabled={page === lastPage}
-            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 transition-all disabled:opacity-40 cursor-pointer"
-          >
-            <ChevronRight size={16} className="text-slate-600 dark:text-slate-400" />
-          </button>
-        </div>
+        <Stack direction="row" spacing={2} justifyContent="center" alignItems="center">
+          <Button disabled={page === 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>Previous</Button>
+          <Typography>Page {page} of {lastPage}</Typography>
+          <Button disabled={page === lastPage} onClick={() => setPage((current) => Math.min(lastPage, current + 1))}>Next</Button>
+        </Stack>
       )}
-    </motion.div>
+    </Stack>
   );
 }

@@ -1,3 +1,4 @@
+import {Box,Typography,List,ListItem,Button,Stack} from '@mui/material'
 import { useState, useEffect, useCallback, useRef } from 'react';
 import client from '../api/client';
 import useAuthStore from '../store/useAuthStore';
@@ -90,58 +91,12 @@ export default function CommentList({ postId }) {
     }
   }
   function render(c, nested = false) {
-    return (
-      <div className={nested ? 'ml-6 mt-2' : 'mt-3'} key={c.id}>
-        <div className="rounded-2xl bg-[var(--bg-surface-muted)] p-3">
-          <button className="flex items-center gap-2 font-bold" onClick={() => openUserProfile(c.guest.id)}>
-            <Avatar size="sm" name={c.guest.nickname} avatarUrl={c.guest.avatar_url} />
-            {c.guest.nickname}
-          </button>
-          <p className="break-words whitespace-pre-wrap">{c.content}</p>
-        </div>
-        {c.pending ? (
-          'Sending...'
-        ) : (
-          <div className="flex flex-wrap gap-3 items-center text-xs font-semibold">
-            {timeAgo(c.created_at)}
-            <button aria-pressed={c.liked} onClick={() => act(c, 'like')}>
-              {c.liked ? 'Unlike' : 'Like'} {c.likes_count}
-            </button>
-            {!nested && <button onClick={() => target(reply === c.id ? null : c.id)}>Reply</button>}
-            {guest.id === c.guest.id && <button onClick={() => act(c, 'edit')}>Edit</button>}
-            {(guest.is_admin || guest.id === c.guest.id) && (
-              <button onClick={() => act(c, 'delete')}>Delete</button>
-            )}
-          </div>
-        )}
-        {c.replies?.map((r) => render(r, true))}
-        {reply === c.id && (
-          <CommentForm
-            postId={postId}
-            parentId={c.id}
-            placeholder="Write a reply"
-            onPending={pending}
-            onCommentAdded={refresh}
-          />
-        )}
-      </div>
-    );
-  }
-  return (
-    <section className="text-sm">
-      <CommentForm postId={postId} onPending={pending} onCommentAdded={refresh} />
-      {error && <button onClick={reload}>Update failed. Retry</button>}
-      {rows.map((c) => render(c))}
-      {cursor && (
-        <button
-          onClick={() => {
-            pages.current++;
-            reload();
-          }}
-        >
-          View more comments
-        </button>
-      )}
-    </section>
-  );
-}
+return <ListItem disableGutters key={c.id} sx={{display:'block',pl:nested?2.5:0,py:.5}}>
+<Box sx={{p:1.5,bgcolor:'action.hover',borderRadius:1}}><Button color="inherit" onClick={()=>openUserProfile(c.guest.id)} sx={{gap:1,p:0}}><Avatar size="sm" name={c.guest.nickname} avatarUrl={c.guest.avatar_url}/>{c.guest.nickname}</Button><Typography variant="body2" sx={{overflowWrap:'anywhere',whiteSpace:'pre-wrap'}}>{c.content}</Typography></Box>
+{c.pending?'Sending...':<Stack direction="row" sx={{alignItems:'center',gap:.5,flexWrap:'wrap'}}><Typography variant="caption" color="text.secondary">{timeAgo(c.created_at)}</Typography>
+<Button size="small" aria-pressed={c.liked} onClick={()=>act(c,'like')}>{c.liked?'Unlike':'Like'} {c.likes_count}</Button>
+{!nested&&<Button size="small" onClick={()=>target(reply===c.id?null:c.id)}>Reply</Button>}
+{guest.id===c.guest.id&&<Button size="small" onClick={()=>act(c,'edit')}>Edit</Button>}
+{(guest.is_admin||guest.id===c.guest.id)&&<Button color="error" size="small" onClick={()=>act(c,'delete')}>Delete</Button>}</Stack>}
+{c.replies?.length>0&&<List disablePadding>{c.replies.map(r=>render(r,true))}</List>}{reply===c.id&&<CommentForm postId={postId} parentId={c.id} placeholder="Write a reply" onPending={pending} onCommentAdded={refresh}/>}</ListItem>}
+return <Box><CommentForm postId={postId} onPending={pending} onCommentAdded={refresh}/>{error&&<Button onClick={reload}>Update failed. Retry</Button>}<List>{rows.map(c=>render(c))}</List>{cursor&&<Button onClick={()=>{pages.current++;reload()}}>View more comments</Button>}</Box>}

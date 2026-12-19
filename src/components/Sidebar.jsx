@@ -1,5 +1,11 @@
+import {List,ListItemButton,Paper,Typography} from '@mui/material'
+import Home from '@mui/icons-material/HomeOutlined'
+import Flame from '@mui/icons-material/LocalFireDepartmentOutlined'
+import MessageSquare from '@mui/icons-material/ChatBubbleOutlined'
+import User from '@mui/icons-material/PersonOutlined'
+import Shield from '@mui/icons-material/ShieldOutlined'
 import { NavLink } from 'react-router-dom';
-import { Home, Flame, MessageSquare, User, Shield } from 'lucide-react';
+
 import useAuthStore from '../store/useAuthStore';
 
 export default function Sidebar() {
@@ -16,28 +22,4 @@ export default function Sidebar() {
     links.push({ to: '/admin', label: 'Admin', icon: Shield });
   }
 
-  return (
-    <aside className="surface-card rounded-2xl overflow-hidden h-fit">
-
-      <nav aria-label="Main navigation" className="p-2.5 space-y-1">
-        {links.map((link) => (
-          <NavLink
-            key={link.to}
-            to={link.to}
-            end={link.exact}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-semibold transition-colors ${
-                isActive
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
-              }`
-            }
-          >
-            <link.icon size={18} aria-hidden="true" className="shrink-0" />
-            <span className="truncate">{link.label}</span>
-          </NavLink>
-        ))}
-      </nav>
-    </aside>
-  );
-}
+return <Paper component="aside"><List component="nav" aria-label="Main navigation" sx={{p:1}}>{links.map(l=><ListItemButton component={NavLink} end={l.exact} to={l.to} key={l.to} sx={{gap:1.5,borderRadius:1,'&.active':{bgcolor:'action.selected',color:'accent.main'}}}><l.icon/><Typography variant="body2" sx={{fontWeight:600}}>{l.label}</Typography></ListItemButton>)}</List></Paper>}

@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
+import { Alert, Button, Paper, Snackbar, Stack, Typography } from '@mui/material';
 import client from '../api/client';
 import useAuthStore from '../store/useAuthStore';
+
 const supported = 'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator;
 const key = import.meta.env.VITE_VAPID_PUBLIC_KEY;
+
 export default function Push({ prompt = false }) {
   const user = useAuthStore((s) => s.guest?.id);
-  const [show, set] = useState(!prompt),
-    [status, say] = useState('');
+  const [show, set] = useState(!prompt);
+  const [status, say] = useState('');
   const hide = 'push-dismissed-' + user;
+
   useEffect(() => {
     if (!prompt || !user || !supported) return;
     function offer() {
@@ -34,6 +38,7 @@ export default function Push({ prompt = false }) {
       window.removeEventListener('keydown', offer);
     };
   }, [user, prompt, hide]);
+
   async function disable() {
     try {
       const reg = await navigator.serviceWorker.getRegistration();
@@ -47,10 +52,12 @@ export default function Push({ prompt = false }) {
       say('Could not disable push. Check your connection.');
     }
   }
+
   function dismiss() {
     localStorage.setItem(hide, '1');
     set(false);
   }
+
   async function enable() {
     if (!supported)
       return say('Push is unavailable in this browser. On iOS, install VibeChat on your Home Screen.');
@@ -76,30 +83,29 @@ export default function Push({ prompt = false }) {
       say('Could not enable push. Check your connection and browser settings.');
     }
   }
-  if (!show) return null;
+
+  if (!show) return <Snackbar open={Boolean(status)} autoHideDuration={3500} onClose={() => say('')} message={status} />;
+
   return (
-    <div
-      className={
-        prompt
-          ? 'fixed z-50 bottom-20 right-3 left-3 sm:left-auto sm:max-w-sm surface-card rounded-2xl p-4 shadow-xl'
-          : ''
-      }
-    >
-      {prompt && <p>Turn on notifications to know when someone reacts or replies.</p>}
-      <button className="btn-primary mt-2" onClick={enable}>
-        Enable push
-      </button>
-      {prompt && (
-        <button className="ml-4" onClick={dismiss}>
-          Not now
-        </button>
+    <>
+      {prompt ? (
+        <Paper role="region" aria-label="Push notifications" sx={{ position: 'fixed', zIndex: 1200, bottom: { xs: 'calc(80px + env(safe-area-inset-bottom))', sm: 16 }, right: { xs: 12, sm: 16 }, left: { xs: 12, sm: 'auto' }, maxWidth: 360, p: 2 }}>
+          <Stack spacing={1}>
+            <Typography variant="body2">Turn on notifications to know when someone reacts or replies.</Typography>
+            <Stack direction="row" spacing={1}>
+              <Button variant="contained" onClick={enable}>Enable push</Button>
+              <Button onClick={dismiss}>Not now</Button>
+            </Stack>
+          </Stack>
+        </Paper>
+      ) : (
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+          <Button variant="contained" onClick={enable}>Enable push</Button>
+          {supported && localStorage.getItem('push-' + user) && <Button onClick={disable}>Disable push</Button>}
+          {status && <Alert severity={status.includes('Could not') ? 'error' : 'success'}>{status}</Alert>}
+        </Stack>
       )}
-      {!prompt && supported && localStorage.getItem('push-' + user) && (
-        <button className="ml-3" onClick={disable}>
-          Disable push
-        </button>
-      )}
-      <p role="status">{status}</p>
-    </div>
+      {prompt && status && <Snackbar open autoHideDuration={3500} onClose={() => say('')}><Alert severity={status.includes('Could not') ? 'error' : 'success'}>{status}</Alert></Snackbar>}
+    </>
   );
 }

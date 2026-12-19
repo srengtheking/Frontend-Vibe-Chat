@@ -1,60 +1,75 @@
 import { useEffect, useRef } from 'react';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemText,
+  Skeleton,
+  Stack,
+  Typography,
+} from '@mui/material';
+import NotificationsNone from '@mui/icons-material/NotificationsNone';
 import { Link } from 'react-router-dom';
 import inbox from '../store/inbox';
 import Avatar from '../components/Avatar';
+import EmptyState from '../components/EmptyState';
 import { timeAgo } from '../utils/timeAgo';
+
 export default function Notifications({ compact = false, close }) {
   const { read, load, items, cursor, error, busy } = inbox();
-  const end = useRef();
+  const end = useRef(null);
+
   useEffect(() => {
     if (!cursor || compact || busy || error) return;
-    const observer = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) load(true);
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) load(true);
     });
-    observer.observe(end.current);
+    if (end.current) observer.observe(end.current);
     return () => observer.disconnect();
   }, [cursor, compact, busy, error, load]);
+
   return (
-    <section className="surface-card p-4 rounded-2xl space-y-2">
-      <div className="flex flex-wrap justify-between items-center">
-        <h1 className="text-lg font-bold">Notifications</h1>
-        <button className="text-sm text-[var(--accent-text)]" onClick={() => read()}>
-          Mark all as read
-        </button>
-      </div>
-      {error ? (
-        <button onClick={() => load()}>Could not load updates. Retry</button>
-      ) : (
-        !items.length && !busy && <p>No notifications yet</p>
+    <Card component="section" sx={{ p: compact ? 1 : 2 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+        <Typography component={compact ? 'h2' : 'h1'} variant={compact ? 'h6' : 'h5'}>Notifications</Typography>
+        <Button size="small" onClick={() => read()}>Mark all as read</Button>
+      </Stack>
+      {error && <Alert severity="error" action={<Button color="inherit" onClick={() => load()}>Retry</Button>}>Could not load updates.</Alert>}
+      {!error && !items.length && !busy && (
+        <EmptyState icon={NotificationsNone} title="No notifications yet" message="Activity on your posts will appear here." />
       )}
-      {items.slice(0, compact ? 6 : items.length).map((n) => (
-        <Link
-          key={n.id}
-          to={n.data.url}
-          onClick={() => {
-            if (!n.read_at) read(n.id);
-            close?.();
-          }}
-          className="flex gap-3 items-center p-2 rounded-xl hover:bg-[var(--bg-hover)]"
-        >
-          <Avatar name={n.data.name} avatarUrl={n.data.avatar} size="sm" />
-          <span className="flex-1 text-sm">
-            {n.data.body}
-            <small className="block text-[var(--text-secondary)]">{timeAgo(n.created_at)}</small>
-          </span>
-          {!n.read_at && (
-            <span aria-label="Unread" className="size-3 rounded-full bg-indigo-600 dark:bg-indigo-400" />
-          )}
-        </Link>
-      ))}
-      {busy && <p>Loading...</p>}
+      <List disablePadding>
+        {items.slice(0, compact ? 6 : items.length).map((notification) => (
+          <ListItem key={notification.id} disablePadding secondaryAction={!notification.read_at && <Badge color="primary" variant="dot" aria-label="Unread" />}>
+            <ListItemButton
+              component={Link}
+              to={notification.data.url}
+              onClick={() => {
+                if (!notification.read_at) read(notification.id);
+                close?.();
+              }}
+              sx={{ gap: 1.5, borderRadius: 1 }}
+            >
+              <Avatar name={notification.data.name} avatarUrl={notification.data.avatar} size="sm" />
+              <ListItemText
+                primary={notification.data.body}
+                secondary={timeAgo(notification.created_at)}
+                primaryTypographyProps={{ variant: 'body2' }}
+              />
+            </ListItemButton>
+          </ListItem>
+        ))}
+      </List>
+      {busy && <Stack spacing={1} sx={{ p: 1 }}><Skeleton height={48} /><Skeleton height={48} /></Stack>}
       {compact ? (
-        <Link className="tool" onClick={close} to="/notifications">
-          See all
-        </Link>
+        <Button component={Link} onClick={close} to="/notifications" fullWidth>See all</Button>
       ) : (
         <div ref={end} />
       )}
-    </section>
+    </Card>
   );
 }

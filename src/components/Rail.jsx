@@ -1,3 +1,4 @@
+import {Stack,Card,List,ListItemButton,Typography} from '@mui/material'
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import usePostStore from '../store/usePostStore';
@@ -8,30 +9,8 @@ export default function Rail() {
   useEffect(() => {
     fetchTrending();
   }, [fetchTrending]);
-  return (
-    <aside className="hidden min-[1200px]:block sticky top-24 space-y-4 min-w-0">
-      <section className="surface-card rounded-2xl p-4">
-        <Link className="font-bold" to="/trending">
-          Trending
-        </Link>
-        {trendingPosts.map((p, i) => (
-          <Link key={p.id} className="flex items-center gap-3 py-3 text-sm" to={'/posts/' + p.id}>
-            <strong className="text-[var(--accent-text)]">0{i + 1}</strong>
-            <span className="line-clamp-2 break-words min-w-0">{p.content || 'Media post'}</span>
-          </Link>
-        ))}
-      </section>
-      <section className="surface-card rounded-2xl p-4 space-y-3 max-h-[40vh] overflow-auto">
-        <h2 className="font-bold">Who's online</h2>
-        {!online.length && <p className="text-sm text-[var(--text-secondary)]">No one is online yet</p>}
-        {online.map((u) => (
-          <div key={u.id} className="flex gap-2 items-center">
-            <Avatar size="sm" name={u.nickname} avatarUrl={u.avatar_url} />
-            {u.nickname}
-            <span className="ml-auto size-3 rounded-full bg-green-700 dark:bg-green-400" />
-          </div>
-        ))}
-      </section>
-    </aside>
-  );
-}
+return <Stack component="aside" spacing={2} sx={{display:{xs:'none',lg:'flex'},position:'sticky',top:88,minWidth:0}}>
+<Card sx={{p:2}}><Typography component={Link} to="/trending" variant="subtitle1">Trending</Typography>
+<List disablePadding>{trendingPosts.map((p,i)=><ListItemButton key={p.id} component={Link} to={'/posts/'+p.id} sx={{gap:1.5,px:0,minHeight:48}}><Typography variant="subtitle2" color="accent.main">0{i+1}</Typography><Typography variant="body2" sx={{display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden',overflowWrap:'anywhere'}}>{p.content||'Media post'}</Typography></ListItemButton>)}</List></Card>
+<Card sx={{p:2,maxHeight:'40vh',overflow:'auto'}}><Typography variant="subtitle1">Who's online</Typography>{!online.length&&<Typography variant="body2" color="text.secondary">No one is online yet</Typography>}
+{online.map(u=><Stack key={u.id} direction="row" sx={{gap:1.5,mt:1.5,alignItems:'center'}}><Avatar status="online" size="sm" name={u.nickname} avatarUrl={u.avatar_url}/><Typography noWrap variant="body2">{u.nickname}</Typography></Stack>)}</Card></Stack>}

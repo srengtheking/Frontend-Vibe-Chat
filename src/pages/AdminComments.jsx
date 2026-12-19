@@ -1,7 +1,23 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Shield, Search, Trash2, ChevronLeft, ChevronRight, AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  IconButton,
+  InputAdornment,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material';
+import Search from '@mui/icons-material/Search';
+import Delete from '@mui/icons-material/DeleteOutlined';
 import { adminService, commentService } from '../services/api';
 
 export default function AdminComments() {
@@ -11,6 +27,7 @@ export default function AdminComments() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState(null);
+  const [error, setError] = useState('');
 
   const loadComments = async (currentPage = 1, currentSearch = '') => {
     setLoading(true);
@@ -19,8 +36,10 @@ export default function AdminComments() {
       setComments(res.data.data);
       setPage(res.data.meta.current_page);
       setLastPage(res.data.meta.last_page);
+      setError('');
     } catch (err) {
       console.error('Failed to load comments', err);
+      setError('Could not load comments. Try again.');
     } finally {
       setLoading(false);
     }
@@ -31,8 +50,8 @@ export default function AdminComments() {
     return () => clearTimeout(timer);
   }, [page, search]);
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
+  const handleSearchSubmit = (event) => {
+    event.preventDefault();
     setPage(1);
     loadComments(1, search);
   };
@@ -42,132 +61,67 @@ export default function AdminComments() {
     setDeletingId(id);
     try {
       await commentService.delete(id);
-      setComments(comments.filter((comment) => comment.id !== id));
+      setComments((current) => current.filter((comment) => comment.id !== id));
     } catch {
-      alert('Failed to delete comment.');
+      setError('Failed to delete comment.');
     } finally {
       setDeletingId(null);
     }
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="space-y-6 max-w-3xl mx-auto pb-12"
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Shield className="text-indigo-600 dark:text-indigo-400" size={24} />
-          <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">Comment Moderation</h1>
-        </div>
-        <Link
-          to="/admin"
-          className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-400 transition-all"
-        >
-          Back to Dashboard
-        </Link>
-      </div>
-
-      {/* Search Bar */}
-      <form onSubmit={handleSearchSubmit} className="flex gap-2">
-        <div className="relative flex-1">
-          <Search size={18} className="absolute left-4 top-3.5 text-slate-400 dark:text-slate-600" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by comment content or author nickname..."
-            className="w-full pl-12 pr-4 py-3 rounded-2xl bg-white/40 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white transition-all text-sm"
-          />
-        </div>
-        <button
-          type="submit"
-          className="px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition-all shadow-md shadow-indigo-500/10 cursor-pointer"
-        >
-          Search
-        </button>
-      </form>
-
-      {/* Moderation List */}
-      <div className="space-y-4">
-        {loading ? (
-          <div className="flex items-center justify-center min-h-[20rem]">
-            <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-          </div>
-        ) : comments.length > 0 ? (
-          comments.map((comment) => (
-            <div
-              key={comment.id}
-              className="surface-card rounded-2xl p-5 border border-slate-100 dark:border-slate-800/50 flex justify-between gap-4 items-start animate-fade-in"
-            >
-              <div className="space-y-2 flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
-                    {comment.guest?.nickname || 'Unknown Guest'}
-                  </span>
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
-                    ID: {comment.id} • Post ID: {comment.post_id}
-                  </span>
-                </div>
-
-                {/* Related post link */}
-                {comment.post && (
-                  <div className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800/30 text-xs text-slate-500 max-w-lg truncate">
-                    <span className="font-semibold text-[10px] uppercase text-indigo-500">On Post:</span>{' '}
-                    {comment.post.content}
-                  </div>
-                )}
-
-                <p className="text-slate-600 dark:text-slate-300 text-sm break-words leading-relaxed whitespace-pre-wrap">
-                  {comment.content}
-                </p>
-                <div className="flex gap-4 text-xs text-slate-500 dark:text-slate-500 pt-1">
-                  <span>{new Date(comment.created_at).toLocaleDateString()}</span>
-                </div>
-              </div>
-
-              <button
-                onClick={() => handleDeleteComment(comment.id)}
-                disabled={deletingId === comment.id}
-                className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 hover:bg-rose-500 hover:text-white flex items-center justify-center transition-all shrink-0 cursor-pointer disabled:opacity-50"
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          ))
-        ) : (
-          <div className="surface-card rounded-3xl p-12 text-center text-slate-400 dark:text-slate-600 space-y-2">
-            <AlertCircle size={36} className="mx-auto stroke-1" />
-            <p className="text-sm">No comments found.</p>
-          </div>
-        )}
-      </div>
-
-      {/* Pagination */}
+    <Stack spacing={2} sx={{ pb: 4 }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} gap={1}>
+        <Typography variant="h5" component="h1">Comment Moderation</Typography>
+        <Button component={Link} to="/admin">Back to Dashboard</Button>
+      </Stack>
+      <Stack component="form" direction="row" spacing={1} onSubmit={handleSearchSubmit}>
+        <TextField
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search by comment content or author nickname..."
+          slotProps={{ input: { startAdornment: <InputAdornment position="start"><Search /></InputAdornment> } }}
+          inputProps={{ 'aria-label': 'Search comments' }}
+        />
+        <Button type="submit" variant="contained">Search</Button>
+      </Stack>
+      {error && <Alert severity="error" action={<Button color="inherit" onClick={() => loadComments(page, search)}>Retry</Button>}>{error}</Alert>}
+      <TableContainer component={Card}>
+        <Table aria-label="Comments for moderation">
+          <TableHead><TableRow><TableCell>Comment</TableCell><TableCell>Post</TableCell><TableCell align="right">Actions</TableCell></TableRow></TableHead>
+          <TableBody>
+            {loading ? (
+              <TableRow><TableCell colSpan={3}>Loading comments...</TableCell></TableRow>
+            ) : comments.length ? comments.map((comment) => (
+              <TableRow key={comment.id} hover>
+                <TableCell sx={{ minWidth: 200, maxWidth: 520 }}>
+                  <Typography variant="subtitle2">{comment.guest?.nickname || 'Unknown Guest'}</Typography>
+                  <Typography variant="caption" color="text.secondary">ID: {comment.id} · Post ID: {comment.post_id} · {new Date(comment.created_at).toLocaleDateString()}</Typography>
+                  <Typography sx={{ mt: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{comment.content}</Typography>
+                </TableCell>
+                <TableCell sx={{ maxWidth: 280, overflowWrap: 'anywhere' }}>{comment.post?.content || 'Post unavailable'}</TableCell>
+                <TableCell align="right">
+                  <IconButton
+                    color="error"
+                    aria-label={`Delete comment ${comment.id}`}
+                    onClick={() => handleDeleteComment(comment.id)}
+                    disabled={deletingId === comment.id}
+                  ><Delete /></IconButton>
+                </TableCell>
+              </TableRow>
+            )) : (
+              <TableRow><TableCell colSpan={3} align="center">No comments found.</TableCell></TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
       {lastPage > 1 && (
-        <div className="flex justify-center items-center gap-4 pt-4">
-          <button
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 transition-all disabled:opacity-40 cursor-pointer"
-          >
-            <ChevronLeft size={16} className="text-slate-600 dark:text-slate-400" />
-          </button>
-          <span className="text-sm text-slate-600 dark:text-slate-400 font-semibold">
-            Page {page} of {lastPage}
-          </span>
-          <button
-            onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
-            disabled={page === lastPage}
-            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 transition-all disabled:opacity-40 cursor-pointer"
-          >
-            <ChevronRight size={16} className="text-slate-600 dark:text-slate-400" />
-          </button>
-        </div>
+        <Stack direction="row" spacing={2} justifyContent="center" alignItems="center">
+          <Button disabled={page === 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>Previous</Button>
+          <Typography>Page {page} of {lastPage}</Typography>
+          <Button disabled={page === lastPage} onClick={() => setPage((current) => Math.min(lastPage, current + 1))}>Next</Button>
+        </Stack>
       )}
-    </motion.div>
+    </Stack>
   );
 }

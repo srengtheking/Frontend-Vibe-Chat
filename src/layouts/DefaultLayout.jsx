@@ -1,11 +1,17 @@
+import {Alert,Box,Button,Container,Paper,BottomNavigation,BottomNavigationAction,Stack,Snackbar} from '@mui/material'
+import Home from '@mui/icons-material/HomeOutlined'
+import Flame from '@mui/icons-material/LocalFireDepartmentOutlined'
+import MessageSquare from '@mui/icons-material/ChatBubbleOutlined'
+import User from '@mui/icons-material/PersonOutlined'
+import Shield from '@mui/icons-material/ShieldOutlined'
 import useRealtime from '../useRealtime';
 import Rail from '../components/Rail';
 import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
-import { Home, Flame, MessageSquare, User, Check, X, Shield, WifiOff, RefreshCw } from 'lucide-react';
+
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
-import Avatar from '../components/Avatar';
+
 import useAuthStore from '../store/useAuthStore';
 import inbox from '../store/inbox';
 import Push from '../components/Push';
@@ -103,159 +109,12 @@ export default function DefaultLayout() {
     mobileLinks.push({ to: '/admin', label: 'Admin', icon: Shield });
   }
 
-  return (
-    <div
-      className={`min-h-[100dvh] bg-slate-50 dark:bg-slate-950 transition-colors duration-150 ${
-        isChatRoute
-          ? 'h-[100dvh] overflow-hidden flex flex-col px-0 sm:px-4 lg:px-6 sm:py-3'
-          : 'px-3 sm:px-5 lg:px-8 py-4 pb-20 md:pb-6'
-      }`}
-    >
-      {/* Offline Banner */}
-      {(isOffline || socketDown) && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="w-full bg-amber-100 dark:bg-amber-950 border-b border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 px-4 py-2 text-xs font-medium flex items-center justify-center gap-3 z-50 shrink-0"
-        >
-          <WifiOff size={14} className="shrink-0" />
-          <span>
-            {isOffline
-              ? 'You are offline. Messages will retry when your connection returns.'
-              : 'Live updates disconnected. Reconnecting...'}
-          </span>
-          <button
-            type="button"
-            onClick={handleManualReconnect}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-200 dark:bg-amber-900 hover:bg-amber-300 dark:hover:bg-amber-800 font-semibold cursor-pointer"
-          >
-            <RefreshCw size={12} className={reconnecting ? 'animate-spin' : ''} />
-            <span>Retry</span>
-          </button>
-        </div>
-      )}
-
-      <div className={`max-w-7xl w-full mx-auto ${isChatRoute ? 'flex-1 flex flex-col min-h-0' : ''}`}>
-        <div
-          className={isChatRoute ? 'hidden sm:block shrink-0' : 'sticky top-0 z-40 bg-[var(--bg-app)] py-2'}
-        >
-          <Navbar links={mobileLinks} />
-        </div>
-
-        <div
-          className={
-            isChatRoute
-              ? 'flex-1 grid grid-cols-1 md:grid-cols-12 gap-4 min-h-0'
-              : 'grid grid-cols-1 md:grid-cols-[210px_minmax(0,680px)] feed-grid justify-center gap-5 items-start'
-          }
-        >
-          {/* Desktop Sidebar */}
-          <div
-            className={
-              isChatRoute ? 'hidden lg:block lg:col-span-2' : 'hidden md:block md:col-span-1 sticky top-24'
-            }
-          >
-            <Sidebar />
-          </div>
-
-          {/* Main Content */}
-          <main
-            className={
-              isChatRoute
-                ? 'col-span-1 md:col-span-12 lg:col-span-10 min-w-0 min-h-0 flex flex-col'
-                : 'col-span-1  min-w-0'
-            }
-          >
-            <Push prompt />
-            <Outlet />
-          </main>
-          {!isChatRoute && <Rail />}
-        </div>
-      </div>
-
-      {/* Toast Notifications */}
-      <div
-        aria-live="polite"
-        className="fixed top-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none w-full max-w-[320px]"
-      >
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className="pointer-events-auto surface-elevated rounded-xl p-3 flex items-start gap-3 animate-slide-up"
-          >
-            {toast.commenter_avatar_url || toast.commenter_nickname ? (
-              <>
-                <Avatar name={toast.commenter_nickname} avatarUrl={toast.commenter_avatar_url} size="sm" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-tight">
-                    {toast.commenter_nickname}
-                    <span className="font-normal text-slate-600 dark:text-slate-400">
-                      {' '}
-                      commented on your post
-                    </span>
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">{toast.content}</p>
-                </div>
-              </>
-            ) : (
-              <>
-                <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                    toast.type === 'error'
-                      ? 'bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-400'
-                      : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400'
-                  }`}
-                >
-                  {toast.type === 'error' ? <X size={14} /> : <Check size={14} />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-tight">
-                    {toast.title || 'Notification'}
-                  </p>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{toast.message}</p>
-                </div>
-              </>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Mobile Bottom Tab Bar (hidden on /chat so chat input bar has full safe-area bottom) */}
-      {!isChatRoute && (
-        <nav
-          aria-label="Mobile navigation"
-          className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800"
-        >
-          <div className="flex justify-around items-center px-2 pt-2 pb-safe">
-            {mobileLinks.map((link) => (
-              <NavLink key={link.to} to={link.to} end={link.exact} className="flex-1">
-                {({ isActive }) => (
-                  <div className="flex flex-col items-center gap-0.5 py-1">
-                    <div
-                      className={`flex items-center justify-center w-10 h-7 rounded-lg transition-colors ${
-                        isActive
-                          ? 'bg-indigo-600 text-white'
-                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <link.icon size={18} />
-                    </div>
-                    <span
-                      className={`text-[11px] font-semibold ${
-                        isActive
-                          ? 'text-indigo-600 dark:text-indigo-400'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      {link.label}
-                    </span>
-                  </div>
-                )}
-              </NavLink>
-            ))}
-          </div>
-        </nav>
-      )}
-    </div>
-  );
-}
+return <Box sx={isChatRoute?{height:'100dvh',display:'flex',flexDirection:'column',overflow:'hidden'}:{minHeight:'100dvh'}}>
+{(isOffline||socketDown)&&<Alert severity="warning" action={<Button color="inherit" onClick={handleManualReconnect} disabled={reconnecting}>Retry</Button>}>{isOffline?'You are offline. Messages will retry when your connection returns.':'Live updates disconnected. Reconnecting...'}</Alert>}
+<Box sx={{position:'sticky',top:0,zIndex:1100,display:isChatRoute?{xs:'none',sm:'block'}:'block'}}><Navbar links={mobileLinks}/></Box>
+<Container maxWidth={false} disableGutters sx={{width:1,maxWidth:1320,display:'grid',gridTemplateColumns:isChatRoute?{xs:'minmax(0,1fr)',lg:'196px minmax(0,1fr)'}:{xs:'minmax(0,680px)',md:'210px minmax(0,680px)',lg:'1fr 680px 1fr'},justifyContent:'center',alignItems:isChatRoute?'stretch':'start',gap:{xs:0,md:2,lg:2.5},px:{xs:isChatRoute?0:1.5,sm:2,lg:3},pt:{xs:isChatRoute?0:2,sm:2.5},pb:isChatRoute?{xs:0,sm:1.5}:{xs:'calc(80px + env(safe-area-inset-bottom))',md:3},...(isChatRoute&&{minHeight:0,flex:1,gridTemplateRows:'minmax(0,1fr)'})}}>
+<Box sx={{display:isChatRoute?{xs:'none',lg:'block'}:{xs:'none',md:'block'},position:'sticky',top:88,alignSelf:'start'}}><Sidebar/></Box>
+<Box component="main" sx={{minWidth:0,minHeight:0,...(isChatRoute&&{display:'flex',flexDirection:'column'})}}><Push prompt/><Outlet/></Box>{!isChatRoute&&<Rail/>}
+</Container>
+<Snackbar open={!!toasts.length} anchorOrigin={{vertical:'top',horizontal:'right'}}><Stack spacing={1}>{toasts.map(t=><Alert key={t.id} severity={t.type==='error'?'error':'success'}>{t.commenter_nickname?t.commenter_nickname+' commented on your post':t.title||'Notification'}<br/>{t.content||t.message}</Alert>)}</Stack></Snackbar>
+{!isChatRoute&&<Paper square sx={{display:{md:'none'},position:'fixed',bottom:0,left:0,right:0,zIndex:1100,pb:'env(safe-area-inset-bottom)'}}><BottomNavigation showLabels value={location.pathname} aria-label="Mobile navigation">{mobileLinks.map(l=><BottomNavigationAction key={l.to} value={l.to} component={NavLink} to={l.to} end={l.exact} label={l.label} icon={<l.icon/>}/>)}</BottomNavigation></Paper>}</Box>}
