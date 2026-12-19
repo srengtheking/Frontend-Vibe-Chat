@@ -29,7 +29,7 @@ export default function getEcho(token) {
   if (!echoInstance) {
     currentToken = token;
 
-    const PUSHER_KEY = import.meta.env.VITE_PUSHER_APP_KEY || 'anonymous_social_app_key';
+    const PUSHER_KEY = import.meta.env.VITE_PUSHER_APP_KEY || 'a8818ca28bdabacc03b4';
     const PUSHER_CLUSTER = import.meta.env.VITE_PUSHER_APP_CLUSTER || 'ap1';
 
     // Auth URL defaults to local server broadcasting auth
