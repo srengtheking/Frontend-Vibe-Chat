@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { postService } from '../services/api';
 
-const usePostStore = create((set, get) => ({
+const usePostStore = create((set) => ({
   posts: [],
   trendingPosts: [],
   currentPost: null,
@@ -22,12 +22,12 @@ const usePostStore = create((set, get) => ({
       
       set((state) => ({
         posts: append ? [...state.posts, ...data] : data,
-        currentPage: meta.current_page,
+        currentPage: meta.next_cursor,
         lastPage: meta.last_page,
-        hasMore: meta.current_page < meta.last_page,
+        hasMore: !!meta.next_cursor,
         loading: false,
       }));
-    } catch (err) {
+    } catch {
       set({ error: 'Failed to load feed posts.', loading: false });
     }
   },
@@ -39,7 +39,7 @@ const usePostStore = create((set, get) => ({
       const post = res.data.data;
       set({ currentPost: post, loading: false });
       return post;
-    } catch (err) {
+    } catch {
       set({ error: 'Failed to load post details.', loading: false });
       return null;
     }
@@ -54,10 +54,10 @@ const usePostStore = create((set, get) => ({
     }
   },
 
-  createPost: async (content, mediaFile = null) => {
+  createPost: async (content, mediaFile = null, anonymous) => {
     set({ error: null });
     try {
-      const res = await postService.create(content, mediaFile);
+      const res = await postService.create(content, mediaFile, anonymous);
       const newPost = res.data.data;
       set((state) => ({
         posts: [newPost, ...state.posts],
@@ -102,42 +102,9 @@ const usePostStore = create((set, get) => ({
     }
   },
 
-  toggleLikePost: async (id) => {
-    // Optimistic Update
-    const previousPosts = get().posts;
-    const previousCurrentPost = get().currentPost;
-    
-    set((state) => {
-      const updatePostObj = (post) => {
-        const nextLiked = !post.is_liked;
-        return {
-          ...post,
-          is_liked: nextLiked,
-          likes_count: nextLiked ? post.likes_count + 1 : Math.max(0, post.likes_count - 1),
-        };
-      };
-
-      return {
-        posts: state.posts.map((post) => (post.id === id ? updatePostObj(post) : post)),
-        currentPost: state.currentPost && state.currentPost.id === id ? updatePostObj(state.currentPost) : state.currentPost,
-      };
-    });
-
-    try {
-      const res = await postService.toggleLike(id);
-      // Synchronize with exact server response
-      const { liked, likes_count } = res.data;
-      set((state) => ({
-        posts: state.posts.map((post) =>
-          post.id === id ? { ...post, is_liked: liked, likes_count } : post
-        ),
-        currentPost: state.currentPost && state.currentPost.id === id ? { ...state.currentPost, is_liked: liked, likes_count } : state.currentPost,
-      }));
-    } catch (err) {
-      // Revert if error occurs
-      set({ posts: previousPosts, currentPost: previousCurrentPost });
-    }
-  },
-}));
-
-export default usePostStore;
+  syncPost: post=>set(state=>{
+ const merge=p=>p?.id===post.id?post:p
+ return {posts:state.posts.map(merge),trendingPosts:state.trendingPosts.map(merge),currentPost:merge(state.currentPost)}
+ }),
+}))
+export default usePostStore

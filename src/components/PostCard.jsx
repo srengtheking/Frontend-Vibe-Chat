@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import Reactions,{Summary} from './Reactions'
+import client from '../api/client'
+import {Link} from 'react-router-dom'
+import {useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, MessageSquare, Edit3, Trash2, Shield, MoreHorizontal, Check, X, Share2 } from 'lucide-react';
+import { MessageSquare, Edit3, Trash2, Shield, MoreHorizontal, Check, X, Share2 } from 'lucide-react';
 import useAuthStore from '../store/useAuthStore';
 import usePostStore from '../store/usePostStore';
 import CommentList from './CommentList';
@@ -9,21 +12,25 @@ import { timeAgo, fullDate } from '../utils/timeAgo';
 
 export default function PostCard({ post, defaultShowComments = false }) {
   const { guest, openUserProfile } = useAuthStore();
-  const { toggleLikePost, deletePost, updatePost } = usePostStore();
+  const { deletePost, updatePost } = usePostStore();
   const [showComments, setShowComments] = useState(defaultShowComments);
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(post.content);
   const [loading, setLoading] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
 
-  const isOwner = guest?.id === post.guest?.id;
+  const isOwner = post.mine || guest?.id === post.guest?.id;
   const isAdmin = guest?.is_admin;
   const canModify = isOwner || isAdmin;
 
-  const handleLike = () => {
-    toggleLikePost(post.id);
-  };
-
+const light=useRef(null)
+const url=location.origin+'/posts/'+post.id
+const gallery=post.gallery?.length?post.gallery:[post.media_url]
+const [slide,move]=useState(0)
+async function report(){
+ setShowMenu(false)
+ try{await client.post('/posts/'+post.id+'/report'); window.alert('Report received')}catch{window.alert('Could not report post')}
+}
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editContent.trim() || loading) return;
@@ -131,7 +138,7 @@ export default function PostCard({ post, defaultShowComments = false }) {
         </div>
 
         {/* Options Menu */}
-        {canModify && !isEditing && (
+        {!isEditing && (
           <div className="relative">
             <button
               onClick={() => setShowMenu(!showMenu)}
@@ -145,7 +152,7 @@ export default function PostCard({ post, defaultShowComments = false }) {
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setShowMenu(false)} />
                 <div className="absolute right-0 mt-1 w-40 surface-elevated rounded-xl overflow-hidden z-20 py-1">
-                  {isOwner && (
+                  <button className="tool w-full" onClick={()=>{copyToClipboard(url);setShowMenu(false)}}>Copy link</button><button className="tool w-full" onClick={report}>Report</button>{isOwner && (
                     <button
                       onClick={() => { setIsEditing(true); setShowMenu(false); }}
                       className="w-full px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 transition-colors cursor-pointer"
@@ -153,12 +160,12 @@ export default function PostCard({ post, defaultShowComments = false }) {
                       <Edit3 size={14} /> Edit Status
                     </button>
                   )}
-                  <button
+                  {canModify && <button
                     onClick={() => { handleDelete(); setShowMenu(false); }}
                     className="w-full px-4 py-2.5 text-sm font-semibold text-[var(--error)] hover:bg-[var(--error-subtle)] flex items-center gap-2 transition-colors cursor-pointer"
                   >
                     <Trash2 size={14} /> Delete
-                  </button>
+                  </button>}
                 </div>
               </>
             )}
@@ -204,45 +211,18 @@ export default function PostCard({ post, defaultShowComments = false }) {
                 {post.content}
               </p>
             )}
-            {post.media_url && (
-              <div className="rounded-xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]">
-                {post.media_type === 'video' ? (
-                  <video 
-                    src={post.media_url} 
-                    controls 
-                    className="w-full max-h-[30rem] object-contain bg-black" 
-                  />
-                ) : (
-                  <img 
-                    src={post.media_url} 
-                    alt="Status media attachment" 
-                    loading="lazy"
-                    className="w-full max-h-[32rem] object-cover" 
-                  />
-                )}
-              </div>
-            )}
+            {post.media_url && <div className="-mx-5">
+<button className="block w-full" onClick={()=>light.current.showModal()} aria-label="Open media">{post.media_type==='video'?<video className="w-full" src={post.media_url}/>:<img className="w-full" loading="lazy" alt="Post attachment" src={post.media_url}/>}</button>
+<dialog aria-label="Post media" ref={light} onClose={()=>light.current.querySelector('video')?.pause()} onKeyDown={e=>{if(['ArrowLeft','ArrowRight'].includes(e.key))move((slide+gallery.length+(e.key==='ArrowLeft'?-1:1))%gallery.length)}}>
+<button className="tool ml-auto" aria-label="Close" onClick={()=>light.current.close()}><X/></button>
+{post.media_type==='video'?<video controls src={post.media_url}/>:<img className="max-h-[80dvh]" alt="Post attachment" src={gallery[slide]}/>}</dialog>
+</div>}
           </div>
         )}
       </div>
-
-      {/* Card Footer Actions */}
-      <div className="flex items-center gap-2 mt-4 pt-3 border-t border-[var(--border-subtle)]">
-        {/* Like Button */}
-        <button
-          onClick={handleLike}
-          aria-label={post.is_liked ? 'Unlike post' : 'Like post'}
-          aria-pressed={!!post.is_liked}
-          className={`flex items-center gap-2 min-h-10 px-3 -ml-1 rounded-xl hover:bg-[var(--bg-hover)] text-sm font-semibold transition-colors cursor-pointer ${
-            post.is_liked
-              ? 'text-[var(--error)]'
-              : 'text-[var(--text-secondary)] hover:text-[var(--error)]'
-          }`}
-        >
-          <Heart size={18} aria-hidden="true" className={post.is_liked ? 'fill-current' : ''} />
-          <span>{post.likes_count}</span>
-        </button>
-
+<Summary post={post}/>
+<div className="flex items-center justify-between mt-3 border-t border-[var(--border-subtle)]">
+<Reactions post={post}/>
         {/* Comment toggle button */}
         <button
           onClick={() => setShowComments(!showComments)}
@@ -258,17 +238,11 @@ export default function PostCard({ post, defaultShowComments = false }) {
           <span>{post.comments_count}</span>
         </button>
 
-        {/* Share Button */}
-        <button
-          onClick={handleShare}
-          aria-label="Share post"
-          className="flex items-center gap-2 min-h-10 px-3 -ml-1 rounded-xl hover:bg-[var(--bg-hover)] text-sm font-semibold transition-colors cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-auto"
-        >
-          <Share2 size={18} aria-hidden="true" />
-          <span>Share</span>
-        </button>
+<details className="relative"><summary className="tool text-sm"><Share2 size={18}/>Share</summary><div className="popup">
+<button onClick={()=>copyToClipboard(url)}>Copy link</button>
+{navigator.share&&<button onClick={handleShare}>Share via device</button>}
+<Link to={'/chat?share='+encodeURIComponent(url)}>Share to chat</Link></div></details>
       </div>
-
       {/* Comments Panel */}
       <AnimatePresence>
         {showComments && (

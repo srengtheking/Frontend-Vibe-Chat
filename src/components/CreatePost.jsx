@@ -20,7 +20,9 @@ export default function CreatePost() {
   const [isFocused, setIsFocused] = useState(false);
 
   const fileInputRef = useRef(null);
-  const textareaRef = useRef(null);
+  const dialog=useRef(null)
+const [anonymous,setAnonymous]=useState(false)
+const textareaRef = useRef(null);
 
   // Auto-grow the textarea with its content
   useEffect(() => {
@@ -70,10 +72,10 @@ export default function CreatePost() {
     if ((!content.trim() && !mediaFile) || loading) return;
 
     setLoading(true);
-    const success = await createPost(content, mediaFile);
+    const success = await createPost(content, mediaFile,anonymous);
     setLoading(false);
 
-    if (success) reset();
+    if(success){reset();dialog.current.close()}
   };
 
   const handleKeyDown = (e) => {
@@ -87,13 +89,16 @@ export default function CreatePost() {
 
   return (
     <div className="surface-card rounded-2xl p-4 sm:p-5">
-      <form onSubmit={handleSubmit}>
+      <button className="flex w-full gap-3 items-center text-[var(--text-secondary)]" onClick={()=>{dialog.current.showModal();textareaRef.current.focus()}}><Avatar name={guest?.nickname} avatarUrl={guest?.avatar_url}/>What's on your mind?</button>
+<dialog aria-label="Create post" ref={dialog} className="w-lg p-5"><div className="flex items-center justify-between mb-4"><b>Create post</b><button className="tool" aria-label="Close" onClick={()=>dialog.current.close()}><X/></button></div>
+<label className="flex gap-2 items-center min-h-10"><input type="checkbox" checked={anonymous} onChange={e=>setAnonymous(e.target.checked)}/>Post anonymously</label>
+<form onSubmit={handleSubmit}>
         <div className="flex gap-3 items-start">
           <Avatar name={guest?.nickname} avatarUrl={guest?.avatar_url} size="md" />
 
           <div className="flex-1 min-w-0">
             <label htmlFor="create-post-input" className="sr-only">
-              Share an anonymous status
+              Write a post
             </label>
             <textarea
               id="create-post-input"
@@ -102,7 +107,7 @@ export default function CreatePost() {
               onChange={(e) => setContent(e.target.value)}
               onFocus={() => setIsFocused(true)}
               onKeyDown={handleKeyDown}
-              placeholder={mediaFile ? 'Add a description (optional)' : 'Share an anonymous status'}
+              placeholder={mediaFile ? 'Add a description (optional)' : 'Write a post'}
               rows={expanded ? 3 : 1}
               maxLength={MAX_LENGTH}
               className="w-full bg-transparent border-0 resize-none focus:outline-none text-base leading-relaxed py-2 text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
@@ -193,7 +198,7 @@ export default function CreatePost() {
             </button>
           </div>
         </div>
-      </form>
+      </form></dialog>
     </div>
   );
 }

@@ -149,7 +149,7 @@ export default function Chat() {
   const [activeRightTab, setActiveRightTab] = useState('members');
 
   // Input & media state
-  const [text, setText] = useState('');
+  const [text, setText] = useState(()=>searchParams.get('share')||'');
   const [isTyping, setIsTyping] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [filePreview, setFilePreview] = useState(null);

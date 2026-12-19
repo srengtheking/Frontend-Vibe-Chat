@@ -13,25 +13,25 @@ export const guestService = {
 
 export const postService = {
   getAll: (page = 1, search = '') => 
-    client.get(`/posts?page=${page}&search=${search}`),
+    client.get('/posts',{params:{stream:1,cursor:page===1?undefined:page,search}}),
   getById: (id) => 
     client.get(`/posts/${id}`),
   getTrending: (limit = 5) => 
     client.get(`/posts/trending?limit=${limit}`),
-  create: (content, mediaFile = null) => {
+  create: (content, mediaFile = null, anonymous=false) => {
     if (mediaFile) {
       const formData = new FormData();
       if (content) {
         formData.append('content', content);
       }
-      formData.append('media', mediaFile);
+      formData.append('anonymous',Number(anonymous));formData.append('media', mediaFile);
       return client.post('/posts', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
       });
     }
-    return client.post('/posts', { content });
+    return client.post('/posts', { content, anonymous });
   },
   update: (id, content) => 
     client.put(`/posts/${id}`, { content }),
@@ -57,7 +57,7 @@ export const chatService = {
   },
   sendMessage: (
     content,
-    mediaFile = null,
+    mediaFile = null, anonymous=false,
     mediaType = null,
     groupChatId = null,
     onUploadProgress = null,
@@ -69,7 +69,7 @@ export const chatService = {
       if (content) formData.append('content', content);
       if (clientId) formData.append('client_id', clientId);
       if (replyToId) formData.append('reply_to_id', replyToId);
-      formData.append('media', mediaFile);
+      formData.append('anonymous',Number(anonymous));formData.append('media', mediaFile);
       if (mediaType) formData.append('media_type', mediaType);
       if (groupChatId) formData.append('group_chat_id', groupChatId);
 
@@ -125,14 +125,14 @@ export const adminService = {
 export const directMessageService = {
   getConversations: () => client.get('/direct-messages/conversations'),
   getMessages: (receiverId) => client.get(`/direct-messages/${receiverId}`),
-  sendMessage: (receiverId, content, mediaFile = null, mediaType = null, onUploadProgress = null) => {
+  sendMessage: (receiverId, content, mediaFile = null, anonymous=false, mediaType = null, onUploadProgress = null) => {
     if (mediaFile) {
       const formData = new FormData();
       formData.append('receiver_id', receiverId);
       if (content) {
         formData.append('content', content);
       }
-      formData.append('media', mediaFile);
+      formData.append('anonymous',Number(anonymous));formData.append('media', mediaFile);
       if (mediaType) {
         formData.append('media_type', mediaType);
       }
