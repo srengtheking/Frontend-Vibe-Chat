@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import {useNavigate} from 'react-router-dom'
+import  { useState, useEffect } from 'react';
 import { Search, X } from 'lucide-react';
 import usePostStore from '../store/usePostStore';
 
 export default function SearchBar() {
+  const navigate=useNavigate()
   const { searchQuery, setSearchQuery } = usePostStore();
   const [localValue, setLocalValue] = useState(searchQuery);
 
@@ -32,7 +34,7 @@ export default function SearchBar() {
         type="search"
         aria-label="Search posts or nicknames"
         value={localValue}
-        onChange={(e) => setLocalValue(e.target.value)}
+        onChange={(e) => {setLocalValue(e.target.value);navigate('/')}}
         placeholder="Search posts or nicknames"
         className="input-base pl-12 pr-12 py-3 rounded-2xl text-base placeholder:text-[var(--text-muted)] [&::-webkit-search-cancel-button]:hidden"
       />

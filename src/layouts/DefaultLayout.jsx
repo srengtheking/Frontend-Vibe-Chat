@@ -1,3 +1,4 @@
+import Rail from '../components/Rail'
 import { useState, useEffect, useCallback } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import { Home, Flame, MessageSquare, User, Check, X, Shield, WifiOff, RefreshCw } from 'lucide-react';
@@ -69,13 +70,6 @@ export default function DefaultLayout() {
     }, 1000);
   };
 
-  // Request native notification permission
-  useEffect(() => {
-    if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission().catch(() => { });
-    }
-  }, []);
-
   const showNotification = (notification) => {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev.slice(-2), { id, ...notification }]);
@@ -133,7 +127,7 @@ export default function DefaultLayout() {
 
   const mobileLinks = [
     { to: '/', label: 'Feed', icon: Home, exact: true },
-    { to: '/trending', label: 'Explore', icon: Flame },
+    { to: '/trending', label: 'Trending', icon: Flame },
     { to: '/chat', label: 'Chat', icon: MessageSquare },
     { to: '/profile', label: 'Profile', icon: User },
   ];
@@ -146,7 +140,7 @@ export default function DefaultLayout() {
     <div
       className={`min-h-[100dvh] bg-slate-50 dark:bg-slate-950 transition-colors duration-150 ${isChatRoute
           ? 'h-[100dvh] overflow-hidden flex flex-col px-0 sm:px-4 lg:px-6 sm:py-3'
-          : 'px-3 sm:px-5 lg:px-8 py-4 pb-20 sm:pb-6'
+          : 'px-3 sm:px-5 lg:px-8 py-4 pb-20 md:pb-6'
         }`}
     >
       {/* Offline Banner */}
@@ -170,26 +164,26 @@ export default function DefaultLayout() {
       )}
 
       <div className={`max-w-7xl w-full mx-auto ${isChatRoute ? 'flex-1 flex flex-col min-h-0' : ''}`}>
-        <div className={isChatRoute ? 'hidden sm:block shrink-0' : ''}>
-          <Navbar />
+        <div className={isChatRoute ? 'hidden sm:block shrink-0' : 'sticky top-0 z-40 bg-[var(--bg-app)] py-2'}>
+          <Navbar links={mobileLinks} />
         </div>
 
         <div
           className={
             isChatRoute
               ? 'flex-1 grid grid-cols-1 md:grid-cols-12 gap-4 min-h-0'
-              : 'grid grid-cols-1 md:grid-cols-4 gap-5 items-start'
+              : 'grid grid-cols-1 md:grid-cols-[210px_minmax(0,680px)] min-[1200px]:grid-cols-[1fr_680px_1fr] justify-center gap-5 items-start'
           }
         >
           {/* Desktop Sidebar */}
-          <div className={isChatRoute ? 'hidden lg:block lg:col-span-2' : 'hidden md:block md:col-span-1 sticky top-4'}>
+          <div className={isChatRoute ? 'hidden lg:block lg:col-span-2' : 'hidden md:block md:col-span-1 sticky top-24'}>
             <Sidebar />
           </div>
 
           {/* Main Content */}
-          <main className={isChatRoute ? 'col-span-1 md:col-span-12 lg:col-span-10 min-w-0 min-h-0 flex flex-col' : 'col-span-1 md:col-span-3 min-w-0'}>
+          <main className={isChatRoute ? 'col-span-1 md:col-span-12 lg:col-span-10 min-w-0 min-h-0 flex flex-col' : 'col-span-1  min-w-0'}>
             <Outlet />
-          </main>
+          </main>{!isChatRoute && <Rail />}
         </div>
       </div>
 

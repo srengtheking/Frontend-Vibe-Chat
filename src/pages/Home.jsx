@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import usePostStore from '../store/usePostStore';
 import CreatePost from '../components/CreatePost';
 import PostCard from '../components/PostCard';
-import SearchBar from '../components/SearchBar';
+
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import EmptyState from '../components/EmptyState';
 
@@ -46,7 +46,7 @@ export default function Home() {
       className="space-y-6 max-w-2xl mx-auto pb-12"
     >
       {/* Search and Filters */}
-      <SearchBar />
+      
 
       {/* Write Post Section */}
       <CreatePost />
