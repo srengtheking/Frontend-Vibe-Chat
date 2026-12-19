@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Send, AlertCircle } from 'lucide-react';
 import { commentService } from '../services/api';
 
-export default function CommentForm({ postId, parentId = null, onCommentAdded, placeholder = "Write a comment..." }) {
+export default function CommentForm({ postId, parentId = null, onPending, onCommentAdded, placeholder = "Write a comment..." }) {
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -11,7 +11,7 @@ export default function CommentForm({ postId, parentId = null, onCommentAdded, p
     e.preventDefault();
     if (!content.trim() || loading) return;
 
-    setLoading(true);
+    setLoading(true);const rollback=onPending?.(content,parentId);
     setError('');
     try {
       const res = await commentService.create(postId, content, parentId);
@@ -23,7 +23,7 @@ export default function CommentForm({ postId, parentId = null, onCommentAdded, p
       const errMsg = err.response?.data?.errors?.content?.[0] || err.response?.data?.message || 'Failed to submit comment.';
       setError(errMsg);
     } finally {
-      setLoading(false);
+      rollback?.();setLoading(false);
     }
   };
 
@@ -37,7 +37,7 @@ export default function CommentForm({ postId, parentId = null, onCommentAdded, p
           placeholder={placeholder}
           maxLength={500}
           required
-          className="flex-1 px-4 py-2 rounded-xl bg-white/40 dark:bg-slate-900/40 border border-slate-205 dark:border-slate-800 focus:outline-none focus:ring-1.5 focus:ring-indigo-500 dark:text-white transition-all text-xs"
+          className="min-w-0 flex-1 px-4 py-2 rounded-xl bg-white/40 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-1.5 focus:ring-indigo-500 dark:text-white transition-all text-xs"
         />
         <button
           type="submit"

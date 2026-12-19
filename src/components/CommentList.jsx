@@ -1,203 +1,68 @@
-import React, { useEffect, useState } from 'react';
-import { MessageSquare, Trash2, Reply, Shield } from 'lucide-react';
-import { commentService } from '../services/api';
-import useAuthStore from '../store/useAuthStore';
-import usePostStore from '../store/usePostStore';
-import CommentForm from './CommentForm';
+import {useState,useEffect,useCallback,useRef} from 'react'
+import client from '../api/client'
+import useAuthStore from '../store/useAuthStore'
+import usePostStore from '../store/usePostStore'
+import CommentForm from './CommentForm'
+import Avatar from './Avatar'
+import {timeAgo} from '../utils/timeAgo'
 
-export default function CommentList({ postId }) {
-  const { guest, openUserProfile } = useAuthStore();
-  const [comments, setComments] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  const loadComments = async () => {
-    try {
-      const res = await commentService.getByPost(postId);
-      setComments(res.data.data);
-    } catch (err) {
-      console.error('Failed to load comments', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadComments();
-  }, [postId]);
-
-  const handleCommentAdded = (newComment) => {
-    if (newComment.parent_id) {
-      // Find parent recursively and add to its replies
-      const addReplyRecursively = (list) => {
-        return list.map((item) => {
-          if (item.id === newComment.parent_id) {
-            return {
-              ...item,
-              replies: [...(item.replies || []), newComment],
-            };
-          } else if (item.replies && item.replies.length > 0) {
-            return {
-              ...item,
-              replies: addReplyRecursively(item.replies),
-            };
-          }
-          return item;
-        });
-      };
-      setComments(addReplyRecursively(comments));
-    } else {
-      setComments([...comments, newComment]);
-    }
-
-    // Increment post store comment count
-    usePostStore.setState((state) => ({
-      posts: state.posts.map((p) => p.id === postId ? { ...p, comments_count: p.comments_count + 1 } : p)
-    }));
-  };
-
-  const handleCommentDeleted = async (id) => {
-    if (!confirm('Are you sure you want to delete this comment?')) return;
-    try {
-      await commentService.delete(id);
-      
-      const removeRecursively = (list) => {
-        return list
-          .filter((item) => item.id !== id)
-          .map((item) => ({
-            ...item,
-            replies: item.replies ? removeRecursively(item.replies) : [],
-          }));
-      };
-      
-      setComments(removeRecursively(comments));
-
-      // Decrement post store comment count
-      usePostStore.setState((state) => ({
-        posts: state.posts.map((p) => p.id === postId ? { ...p, comments_count: Math.max(0, p.comments_count - 1) } : p)
-      }));
-    } catch (err) {
-      console.error('Failed to delete comment', err);
-    }
-  };
-
-  // Nested Comment Node Component
-  const CommentNode = ({ comment, depth = 0 }) => {
-    const [isReplying, setIsReplying] = useState(false);
-    const isOwner = guest?.id === comment.guest?.id;
-    const isAdmin = guest?.is_admin;
-    const canDelete = isOwner || isAdmin;
-
-    return (
-      <div className="space-y-3 pl-1">
-        <div className="flex gap-2.5 items-start">
-          {/* Avatar bubble */}
-          <div 
-            onClick={() => comment.guest?.id && openUserProfile(comment.guest.id)}
-            className="w-7 h-7 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-505 flex items-center justify-center uppercase select-none shrink-0 mt-0.5 cursor-pointer hover:opacity-85 transition-opacity"
-          >
-            {comment.guest?.avatar_url ? (
-              <img src={comment.guest.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-            ) : (
-              comment.guest?.nickname?.substring(0, 2) || 'G'
-            )}
-          </div>
-
-          {/* Comment Bubble */}
-          <div className="flex-1 min-w-0 bg-slate-50/60 dark:bg-slate-900/40 border border-slate-100/50 dark:border-slate-850/40 rounded-2xl p-3 space-y-1 relative">
-            <div className="flex items-center justify-between">
-              <span 
-                onClick={() => comment.guest?.id && openUserProfile(comment.guest.id)}
-                className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer hover:text-indigo-650 dark:hover:text-indigo-400 transition-colors"
-              >
-                {comment.guest?.nickname || 'Anonymous'}
-                {comment.guest?.is_admin && (
-                  <Shield size={10} className="text-indigo-500" />
-                )}
-              </span>
-              
-              <div className="flex items-center gap-2">
-                <span className="text-[9px] text-slate-400 dark:text-slate-500">
-                  {new Date(comment.created_at).toLocaleDateString()}
-                </span>
-                {canDelete && (
-                  <button
-                    onClick={() => handleCommentDeleted(comment.id)}
-                    className="text-slate-400 hover:text-rose-500 transition-colors p-0.5 cursor-pointer"
-                  >
-                    <Trash2 size={11} />
-                  </button>
-                )}
-              </div>
-            </div>
-            <p className="text-slate-650 dark:text-slate-350 text-xs break-words leading-relaxed whitespace-pre-wrap">
-              {comment.content}
-            </p>
-
-            {/* Actions panel */}
-            <div className="flex gap-3 pt-1 text-[10px] font-bold text-slate-500">
-              <button 
-                onClick={() => setIsReplying(!isReplying)}
-                className="hover:text-indigo-500 transition-colors flex items-center gap-1 cursor-pointer"
-              >
-                <Reply size={10} /> Reply
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Reply form */}
-        {isReplying && (
-          <div className="pl-9 pr-2 py-1 bg-slate-50/30 dark:bg-slate-900/10 rounded-2xl">
-            <CommentForm
-              postId={postId}
-              parentId={comment.id}
-              placeholder={`Replying to ${comment.guest?.nickname}...`}
-              onCommentAdded={(reply) => {
-                handleCommentAdded(reply);
-                setIsReplying(false);
-              }}
-            />
-          </div>
-        )}
-
-        {/* Nested replies list */}
-        {comment.replies && comment.replies.length > 0 && (
-          <div className="pl-4 ml-3 border-l border-slate-205 dark:border-slate-800 space-y-3 pt-2">
-            {comment.replies.map((reply) => (
-              <CommentNode key={reply.id} comment={reply} depth={depth + 1} />
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  return (
-    <div className="space-y-4">
-      {/* Top level comment form */}
-      <CommentForm 
-        postId={postId} 
-        onCommentAdded={handleCommentAdded}
-        placeholder="Add to the discussion..."
-      />
-
-      {/* List */}
-      <div className="space-y-4 pt-2">
-        {loading ? (
-          <div className="flex items-center justify-center py-6">
-            <div className="w-5 h-5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-          </div>
-        ) : comments.length > 0 ? (
-          comments.map((comment) => (
-            <CommentNode key={comment.id} comment={comment} />
-          ))
-        ) : (
-          <div className="py-6 text-center text-slate-400 dark:text-slate-600 flex items-center justify-center gap-1.5 text-xs">
-            <MessageSquare size={14} />
-            No comments yet.
-          </div>
-        )}
-      </div>
-    </div>
-  );
+export default function CommentList({postId}){
+ const {guest,openUserProfile}=useAuthStore()
+ const [rows,set]=useState([]),[cursor,next]=useState(null),[reply,target]=useState(null),[error,fail]=useState(false)
+ const pages=useRef(1),version=useRef(0)
+ const reload=useCallback(async()=>{
+ const key=++version.current
+ try{
+ let cursor=null,items=[]
+ for(let i=0;i<pages.current;i++){
+ const {data}=await client.get('/comments/'+postId,{params:{cursor}})
+ items.push(...data.data);cursor=data.meta.next_cursor
+ if(!cursor)break
+ }
+ if(key===version.current){set(items);next(cursor);fail(false)}
+ }catch{fail(true)}
+ },[postId])
+ useEffect(()=>{
+ const refresh=e=>{if(e.detail===postId)reload()}
+ window.addEventListener('thread',refresh)
+ Promise.resolve().then(reload)
+ return ()=>window.removeEventListener('thread',refresh)
+ },[postId,reload])
+ function change(id,fn){
+ set(rows=>rows.map(c=>({...c,replies:c.replies?.map(r=>r.id===id?fn(r):r).filter(Boolean)})).map(c=>c.id===id?fn(c):c).filter(Boolean))
+ }
+ function pending(content,parent){
+ const id=crypto.randomUUID(),draft={id,content,guest,pending:true}
+ if(parent)change(parent,c=>({...c,replies:[...(c.replies||[]),draft]}))
+ else set(rows=>[draft,...rows])
+ return ()=>change(id,()=>null)
+ }
+ async function refresh(){
+ target(null);reload()
+ try{usePostStore.getState().syncPost((await client.get('/posts/'+postId)).data.data)}catch{fail(true)}
+ }
+ async function act(c,kind){
+ const path='/comments/'+c.id
+ const content=kind==='edit'?prompt('Edit comment',c.content):null
+ if(kind==='edit'&&!content?.trim()||kind==='delete'&&!confirm('Delete comment?'))return
+ change(c.id,row=>kind==='delete'?null:kind==='edit'?{...row,content}:{...row,liked:!row.liked,likes_count:row.likes_count+(row.liked?-1:1)})
+ try{await (kind==='like'?client.post(path+'/like'):kind==='edit'?client.put(path,{content}):client.delete(path));refresh()}catch{await reload();fail(true)}
+ }
+ function render(c,nested=false){
+ return <div className={nested?'ml-6 mt-2':'mt-3'} key={c.id}>
+ <div className="rounded-2xl bg-[var(--bg-surface-muted)] p-3">
+ <button className="flex items-center gap-2 font-bold" onClick={()=>openUserProfile(c.guest.id)}><Avatar size="sm" name={c.guest.nickname} avatarUrl={c.guest.avatar_url}/>{c.guest.nickname}</button>
+ <p className="break-words whitespace-pre-wrap">{c.content}</p></div>
+ {c.pending?'Sending?':<div className="flex flex-wrap gap-3 items-center text-xs font-semibold">
+ {timeAgo(c.created_at)}<button aria-pressed={c.liked} onClick={()=>act(c,'like')}>{c.liked?'Unlike':'Like'} {c.likes_count}</button>
+ {!nested&&<button onClick={()=>target(reply===c.id?null:c.id)}>Reply</button>}
+ {guest.id===c.guest.id&&<button onClick={()=>act(c,'edit')}>Edit</button>}
+ {(guest.is_admin||guest.id===c.guest.id)&&<button onClick={()=>act(c,'delete')}>Delete</button>}</div>}
+ {c.replies?.map(r=>render(r,true))}
+ {reply===c.id&&<CommentForm postId={postId} parentId={c.id} placeholder="Write a reply" onPending={pending} onCommentAdded={refresh}/>}</div>
+ }
+ return <section className="text-sm"><CommentForm postId={postId} onPending={pending} onCommentAdded={refresh}/>
+ {error&&<button onClick={reload}>Update failed. Retry</button>}
+ {rows.map(c=>render(c))}
+ {cursor&&<button onClick={()=>{pages.current++;reload()}}>View more comments</button>}</section>
 }
