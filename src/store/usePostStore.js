@@ -60,7 +60,7 @@ const usePostStore = create((set) => ({
       const res = await postService.create(content, mediaFile, anonymous);
       const newPost = res.data.data;
       set((state) => ({
-        posts: [newPost, ...state.posts],
+        posts: [newPost, ...state.posts.filter(p=>p.id!==newPost.id)],pending:state.pending?.filter(i=>i!==newPost.id),
       }));
       return true;
     } catch (err) {

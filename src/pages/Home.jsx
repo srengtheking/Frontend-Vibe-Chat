@@ -17,7 +17,10 @@ export default function Home() {
     loading 
   } = usePostStore();
 
-  const observer = useRef();
+  const pending=usePostStore(s=>s.pending),error=usePostStore(s=>s.error)
+ const start=useRef(null)
+ function refresh(){usePostStore.setState({pending:[]});fetchPosts(1,searchQuery,false);window.scrollTo(0,0)}
+ const observer = useRef();
   
   // Last element callback for infinite scroll detection
   const lastPostElementRef = useCallback((node) => {
@@ -40,7 +43,9 @@ export default function Home() {
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
+      onTouchStart={e=>{start.current=window.scrollY<=0?e.touches[0].clientY:null}}
+ onTouchEnd={e=>{if(start.current!==null&&e.changedTouches[0].clientY-start.current>90&&!loading)refresh()}}
+ initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className="space-y-6 max-w-2xl mx-auto pb-12"
@@ -50,6 +55,8 @@ export default function Home() {
 
       {/* Write Post Section */}
       <CreatePost />
+ {!!pending?.length&&<div className="sticky top-24 z-30 h-0 text-center"><button className="btn-primary shadow-lg" onClick={refresh}>New posts ({pending.length})</button></div>}
+ {error&&<button role="alert" className="surface-card rounded-xl p-4 w-full" onClick={refresh}>{error} Retry</button>}
 
       {/* Feed List */}
       <div className="space-y-4">
@@ -65,7 +72,7 @@ export default function Home() {
               </div>
             );
           })
-        ) : !loading ? (
+        ) : !loading&&!error ? (
           <EmptyState 
             title={searchQuery ? "No search results" : "Your Feed is Empty"} 
             message={searchQuery ? "Try searching for a different keyword." : "Be the first to share an anonymous status with the community!"} 

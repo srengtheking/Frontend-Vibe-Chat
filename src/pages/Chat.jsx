@@ -1,3 +1,4 @@
+import client from '../api/client'
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import {
@@ -94,14 +95,6 @@ export default function Chat() {
     deleteMessage,
     togglePinMessage,
     flushOfflineQueue,
-    applyMessageEdit,
-    applyMessageDelete,
-    applyMessagePin,
-    addMessage,
-    setOnlineUsers,
-    addOnlineUser,
-    removeOnlineUser,
-    setUserTyping,
     loading,
     error,
     uploadProgress,
@@ -135,9 +128,6 @@ export default function Chat() {
     sendMessage: sendDirectMessage,
     retryMessage: retryDmMessage,
     dismissFailedMessage: dismissDmFailedMessage,
-    applyMessageEdit: applyDmEdit,
-    applyMessageDelete: applyDmDelete,
-    addIncomingMessage,
     setActiveChatReceiverId,
   } = useDirectMessageStore();
 
@@ -327,64 +317,16 @@ export default function Chat() {
     return () => window.removeEventListener('online', handleOnline);
   }, [flushOfflineQueue, guest]);
 
-  // Echo bindings for active room
-  useEffect(() => {
-    const echo = getEcho(token);
-    if (!echo) return;
-
-    const channelName = activeGroupId ? `group-chat.${activeGroupId}` : 'chat';
-    echo
-      .join(channelName)
-      .here((users) => setOnlineUsers(users))
-      .joining((user) => addOnlineUser(user))
-      .leaving((user) => removeOnlineUser(user.id))
-      .listen('ChatMessageSent', (data) => addMessage(data))
-      .listen('MessageUpdated', (data) => applyMessageEdit(data.id, data.content, data.edited_at))
-      .listen('MessageDeleted', (data) => applyMessageDelete(data.id))
-      .listen('MessagePinned', (data) => applyMessagePin(data.id, data.pinned_at))
-      .listenForWhisper('typing', (data) => setUserTyping(data.userId, data.nickname, data.isTyping));
-
-    return () => {
-      echo.leave(channelName);
-    };
-  }, [
-    token,
-    activeGroupId,
-    setOnlineUsers,
-    addOnlineUser,
-    removeOnlineUser,
-    addMessage,
-    setUserTyping,
-    applyMessageEdit,
-    applyMessageDelete,
-    applyMessagePin,
-  ]);
-
-  // Echo bindings for direct messages + calls
-  useEffect(() => {
-    if (!token || !guest) return;
-    const echo = getEcho(token);
-    if (!echo) return;
-
-    const dmChannelName = `direct-chat.${guest.id}`;
-    echo
-      .private(dmChannelName)
-      .listen('DirectMessageSent', (data) => {
-        addIncomingMessage(data);
-        if (document.hidden) incrementUnreadTotal();
-      })
-      .listenForWhisper('message-edited', (data) => applyDmEdit(data.id, data.content))
-      .listenForWhisper('message-deleted', (data) => applyDmDelete(data.id))
-      .listenForWhisper('incoming-call', (data) => {
-        if (data.callerId === guest.id) return;
-        setIncomingCall(data);
-      });
-
-    return () => {
-      echo.leave(dmChannelName);
-    };
-  }, [token, guest, addIncomingMessage, applyDmEdit, applyDmDelete, incrementUnreadTotal]);
-
+useEffect(()=>{
+ const call=e=>setIncomingCall(e.detail)
+ window.addEventListener('incoming-call',call)
+ return ()=>window.removeEventListener('incoming-call',call)
+},[])
+async function directAction(id,method='post',content){
+ try{await client({method,url:'/direct-messages/'+id+'/action',data:{content}})
+ await fetchDmMessages(activeChatReceiverId);return true
+ }catch{window.dispatchEvent(new CustomEvent('app-toast',{detail:{type:'error',message:'Could not update message'}}));return false}
+}
   // Call handlers
   const startCall = useCallback(
     (type) => {
@@ -442,7 +384,7 @@ export default function Chat() {
     if (isDmMode) return;
     const echo = getEcho(token);
     if (!echo || !guest) return;
-    const channelName = activeGroupId ? `group-chat.${activeGroupId}` : 'chat';
+    const channelName = activeGroupId ? `group-chat.${activeGroupId}` : 'online';
     try {
       echo.join(channelName).whisper('typing', {
         userId: guest.id,
@@ -575,7 +517,7 @@ export default function Chat() {
       if (!text.trim()) return;
       const trimmed = text.trim();
       if (isDmMode) {
-        applyDmEdit(currentEdit.id, trimmed);
+        if(!await directAction(currentEdit.id,'put',trimmed))return
         setDmEditingMessage(null);
       } else {
         await editMessage(currentEdit.id, trimmed);
@@ -612,7 +554,7 @@ export default function Chat() {
 
   const handleDeleteMessage = (msgId) => {
     if (isDmMode) {
-      applyDmDelete(msgId);
+      directAction(msgId,'delete');
     } else {
       deleteMessage(msgId);
     }
@@ -1201,7 +1143,7 @@ export default function Chat() {
                       isPinned={Boolean(msg.pinned_at)}
                       highlight={highlightedMsgId === msg.id}
                       onReply={(m) => (isDmMode ? setDmReplyingTo(m) : setReplyingTo(m))}
-                      onPin={(id) => (!isDmMode ? togglePinMessage(id) : null)}
+                      onPin={(id) => (!isDmMode ? togglePinMessage(id) : directAction(id))}
                       onEdit={(m) => {
                         if (isDmMode) setDmEditingMessage(m);
                         else setEditingMessage(m);
@@ -1425,7 +1367,7 @@ export default function Chat() {
         messages={currentMessages}
         pinnedIds={pinnedIds}
         onJumpToMessage={handleJumpToMessage}
-        onUnpin={(id) => (!isDmMode ? togglePinMessage(id) : null)}
+        onUnpin={(id) => (!isDmMode ? togglePinMessage(id) : directAction(id))}
       />
 
       {/* Voice / Video Call Overlay */}

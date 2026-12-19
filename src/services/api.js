@@ -57,7 +57,7 @@ export const chatService = {
   },
   sendMessage: (
     content,
-    mediaFile = null, anonymous=false,
+    mediaFile = null,
     mediaType = null,
     groupChatId = null,
     onUploadProgress = null,
@@ -69,7 +69,7 @@ export const chatService = {
       if (content) formData.append('content', content);
       if (clientId) formData.append('client_id', clientId);
       if (replyToId) formData.append('reply_to_id', replyToId);
-      formData.append('anonymous',Number(anonymous));formData.append('media', mediaFile);
+      formData.append('media', mediaFile);
       if (mediaType) formData.append('media_type', mediaType);
       if (groupChatId) formData.append('group_chat_id', groupChatId);
 
@@ -125,14 +125,14 @@ export const adminService = {
 export const directMessageService = {
   getConversations: () => client.get('/direct-messages/conversations'),
   getMessages: (receiverId) => client.get(`/direct-messages/${receiverId}`),
-  sendMessage: (receiverId, content, mediaFile = null, anonymous=false, mediaType = null, onUploadProgress = null) => {
+  sendMessage: (receiverId, content, mediaFile = null, mediaType = null, onUploadProgress = null,reply_to_id) => {
     if (mediaFile) {
       const formData = new FormData();
-      formData.append('receiver_id', receiverId);
+      formData.append('receiver_id', receiverId);if(reply_to_id)formData.append('reply_to_id',reply_to_id)
       if (content) {
         formData.append('content', content);
       }
-      formData.append('anonymous',Number(anonymous));formData.append('media', mediaFile);
+      formData.append('media', mediaFile);
       if (mediaType) {
         formData.append('media_type', mediaType);
       }
@@ -150,7 +150,7 @@ export const directMessageService = {
       });
     }
 
-    const payload = { receiver_id: receiverId };
+    const payload = { receiver_id: receiverId,reply_to_id };
     if (content) {
       payload.content = content;
     }

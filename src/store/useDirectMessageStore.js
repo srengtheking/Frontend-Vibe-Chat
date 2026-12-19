@@ -82,7 +82,7 @@ const useDirectMessageStore = create((set, get) => ({
         content,
         mediaFile,
         mediaType,
-        (pct) => set({ uploadProgress: pct })
+        (pct) => set({ uploadProgress: pct }),replyTo?.id
       );
       const serverMsg = {
         ...res.data.data,

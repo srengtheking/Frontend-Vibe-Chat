@@ -1,5 +1,6 @@
+import useRealtime from '../useRealtime'
 import Rail from '../components/Rail'
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import { Home, Flame, MessageSquare, User, Check, X, Shield, WifiOff, RefreshCw } from 'lucide-react';
 import Navbar from '../components/Navbar';
@@ -13,7 +14,7 @@ import getEcho from '../utils/echo';
 export default function DefaultLayout() {
   const { guest, token } = useAuthStore();
   const unreadTotal = useChatStore((s) => s.unreadTotal);
-  const notificationsMuted = useChatStore((s) => s.notificationsMuted);
+  useRealtime(guest?.id,token)
   const dmConversations = useDirectMessageStore((s) => s.conversations);
   const location = useLocation();
   const isChatRoute = location.pathname.startsWith('/chat');
@@ -78,26 +79,6 @@ export default function DefaultLayout() {
     }, 4500);
   };
 
-  const triggerNativeNotification = useCallback(
-    (notification) => {
-      if (notificationsMuted) return;
-      if (!('Notification' in window) || Notification.permission !== 'granted') return;
-      if (document.hidden) {
-        try {
-          if (notification.commenter_nickname) {
-            new Notification(`${notification.commenter_nickname} commented`, {
-              body: notification.content || 'Tap to view.',
-              icon: '/favicon.ico',
-            });
-          }
-        } catch {
-          // ignore
-        }
-      }
-    },
-    [notificationsMuted]
-  );
-
   // App-level toast events
   useEffect(() => {
     const handler = (e) => {
@@ -106,24 +87,6 @@ export default function DefaultLayout() {
     window.addEventListener('app-toast', handler);
     return () => window.removeEventListener('app-toast', handler);
   }, []);
-
-  // Real-time comment notifications
-  useEffect(() => {
-    if (!guest || !token) return;
-    const echo = getEcho(token);
-    if (!echo) return;
-
-    echo.private(`guest-notifications.${guest.id}`).listen('CommentNotification', (e) => {
-      if (!notificationsMuted) {
-        showNotification(e);
-      }
-      triggerNativeNotification(e);
-    });
-
-    return () => {
-      echo.leave(`guest-notifications.${guest.id}`);
-    };
-  }, [guest, token, notificationsMuted, triggerNativeNotification]);
 
   const mobileLinks = [
     { to: '/', label: 'Feed', icon: Home, exact: true },
