@@ -1,5 +1,5 @@
-import {Box,Stack,TextField,IconButton,Alert} from '@mui/material'
-import Send from '@mui/icons-material/Send'
+import { Box, Stack, TextField, IconButton, Alert } from '@mui/material';
+import Send from '@mui/icons-material/Send';
 import { useState } from 'react';
 
 import { commentService } from '../services/api';
@@ -40,4 +40,26 @@ export default function CommentForm({
     }
   };
 
-return <Box component="form" onSubmit={handleSubmit}><Stack direction="row" sx={{gap:1,alignItems:'center'}}><TextField required value={content} onChange={e=>setContent(e.target.value)} placeholder={placeholder} slotProps={{htmlInput:{maxLength:500,'aria-label':placeholder}}}/><IconButton aria-label="Send comment" color="primary" type="submit" disabled={loading||!content.trim()}><Send/></IconButton></Stack>{error&&<Alert severity="error">{error}</Alert>}</Box>}
+  return (
+    <Box component="form" onSubmit={handleSubmit}>
+      <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
+        <TextField
+          required
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          placeholder={placeholder}
+          slotProps={{ htmlInput: { maxLength: 500, 'aria-label': placeholder } }}
+        />
+        <IconButton
+          aria-label="Send comment"
+          color="primary"
+          type="submit"
+          disabled={loading || !content.trim()}
+        >
+          <Send />
+        </IconButton>
+      </Stack>
+      {error && <Alert severity="error">{error}</Alert>}
+    </Box>
+  );
+}

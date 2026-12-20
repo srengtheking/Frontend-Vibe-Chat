@@ -68,59 +68,136 @@ export default function ChatInput({
   };
 
   return (
-    <Stack spacing={1} sx={{ px: { xs: 1.5, sm: 2 }, pt: 1.5, pb: 'max(12px, env(safe-area-inset-bottom))', borderTop: 1, borderColor: 'divider', bgcolor: 'background.paper', flexShrink: 0 }}>
+    <Stack
+      spacing={1}
+      sx={{
+        px: { xs: 1.5, sm: 2 },
+        pt: 1.5,
+        pb: 'max(12px, env(safe-area-inset-bottom))',
+        borderTop: 1,
+        borderColor: 'divider',
+        bgcolor: 'background.paper',
+        flexShrink: 0,
+      }}
+    >
       {replyingTo && (
-        <Paper sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, p: 1, borderLeft: 2, borderColor: 'primary.main', bgcolor: 'action.hover' }}>
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+        <Paper
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1,
+            p: 1,
+            borderLeft: 2,
+            borderColor: 'primary.main',
+            bgcolor: 'action.hover',
+          }}
+        >
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
             <Reply color="primary" fontSize="small" />
             <Box sx={{ minWidth: 0 }}>
-              <Typography variant="caption" fontWeight={700} noWrap>Replying to {(replyingTo.sender || replyingTo.guest)?.nickname || 'Message'}</Typography>
-              <Typography variant="caption" color="text.secondary" display="block" noWrap>{replyingTo.content || 'Attachment'}</Typography>
+              <Typography sx={{ fontWeight: 700 }} variant="caption" noWrap>
+                Replying to {(replyingTo.sender || replyingTo.guest)?.nickname || 'Message'}
+              </Typography>
+              <Typography sx={{ display: 'block' }} variant="caption" color="text.secondary" noWrap>
+                {replyingTo.content || 'Attachment'}
+              </Typography>
             </Box>
           </Stack>
-          <IconButton aria-label="Cancel reply" onClick={onCancelReply}><Close /></IconButton>
+          <IconButton aria-label="Cancel reply" onClick={onCancelReply}>
+            <Close />
+          </IconButton>
         </Paper>
       )}
       {editingMessage && (
-        <Paper sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, p: 1, borderLeft: 2, borderColor: 'primary.main', bgcolor: 'action.selected' }}>
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+        <Paper
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1,
+            p: 1,
+            borderLeft: 2,
+            borderColor: 'primary.main',
+            bgcolor: 'action.selected',
+          }}
+        >
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
             <Edit color="primary" fontSize="small" />
             <Box sx={{ minWidth: 0 }}>
-              <Typography variant="caption" fontWeight={700}>Editing message</Typography>
-              <Typography variant="caption" color="text.secondary" display="block" noWrap>{editingMessage.content}</Typography>
+              <Typography sx={{ fontWeight: 700 }} variant="caption">
+                Editing message
+              </Typography>
+              <Typography sx={{ display: 'block' }} variant="caption" color="text.secondary" noWrap>
+                {editingMessage.content}
+              </Typography>
             </Box>
           </Stack>
-          <IconButton aria-label="Cancel edit" onClick={onCancelEdit}><Close /></IconButton>
+          <IconButton aria-label="Cancel edit" onClick={onCancelEdit}>
+            <Close />
+          </IconButton>
         </Paper>
       )}
       {selectedFile && (
         <Paper sx={{ p: 1.25, maxWidth: 360 }}>
-          <Stack direction="row" spacing={1.5} alignItems="center">
+          <Stack sx={{ alignItems: 'center' }} direction="row" spacing={1.5}>
             {filePreview && fileType === 'video' ? (
-              <Box component="video" src={filePreview} sx={{ width: 44, height: 44, objectFit: 'cover', bgcolor: 'common.black', borderRadius: 1 }} />
+              <Box
+                component="video"
+                src={filePreview}
+                sx={{ width: 44, height: 44, objectFit: 'cover', bgcolor: 'common.black', borderRadius: 1 }}
+              />
             ) : filePreview && fileType === 'image' ? (
-              <Box component="img" src={filePreview} alt="Upload preview" sx={{ width: 44, height: 44, objectFit: 'cover', bgcolor: 'action.hover', borderRadius: 1 }} />
-            ) : <InsertDriveFile color="primary" />}
+              <Box
+                component="img"
+                src={filePreview}
+                alt="Upload preview"
+                sx={{ width: 44, height: 44, objectFit: 'cover', bgcolor: 'action.hover', borderRadius: 1 }}
+              />
+            ) : (
+              <InsertDriveFile color="primary" />
+            )}
             <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography variant="caption" fontWeight={700} noWrap display="block">{selectedFile.name}</Typography>
-              <Typography variant="caption" color="text.secondary">{(selectedFile.size / 1024).toFixed(0)} KB</Typography>
+              <Typography sx={{ fontWeight: 700, display: 'block' }} variant="caption" noWrap>
+                {selectedFile.name}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {(selectedFile.size / 1024).toFixed(0)} KB
+              </Typography>
             </Box>
-            <IconButton aria-label="Remove attachment" onClick={onClearFile}><Close /></IconButton>
+            <IconButton aria-label="Remove attachment" onClick={onClearFile}>
+              <Close />
+            </IconButton>
           </Stack>
-          {typeof uploadProgress === 'number' && <LinearProgress variant="determinate" value={uploadProgress} sx={{ mt: 1 }} />}
+          {typeof uploadProgress === 'number' && (
+            <LinearProgress variant="determinate" value={uploadProgress} sx={{ mt: 1 }} />
+          )}
         </Paper>
       )}
       {isRecording ? (
-        <Alert severity="error" action={
-          <Stack direction="row">
-            <Button color="inherit" onClick={onCancelRecording}>Cancel</Button>
-            <Button color="inherit" onClick={onStopRecording}>Send</Button>
-          </Stack>
-        }>
+        <Alert
+          severity="error"
+          action={
+            <Stack direction="row">
+              <Button color="inherit" onClick={onCancelRecording}>
+                Cancel
+              </Button>
+              <Button color="inherit" onClick={onStopRecording}>
+                Send
+              </Button>
+            </Stack>
+          }
+        >
           Recording voice note · {formatDuration(recordingSeconds)}
         </Alert>
       ) : (
-        <Stack component="form" direction="row" spacing={1} alignItems="flex-end" onSubmit={onSubmit}>
+        <Stack
+          sx={{ alignItems: 'flex-end' }}
+          component="form"
+          direction="row"
+          spacing={1}
+          onSubmit={onSubmit}
+        >
           <input
             type="file"
             ref={fileInputRef}
@@ -136,10 +213,13 @@ export default function ChatInput({
                 onClick={() => fileInputRef.current?.click()}
                 disabled={disabled || Boolean(editingMessage)}
                 sx={{ bgcolor: 'action.hover' }}
-              ><AttachFile /></IconButton>
+              >
+                <AttachFile />
+              </IconButton>
             </span>
           </Tooltip>
           <TextField
+            slotProps={{ htmlInput: { 'aria-label': 'Message input', maxLength: 1000 } }}
             inputRef={textareaRef}
             multiline
             minRows={1}
@@ -147,18 +227,42 @@ export default function ChatInput({
             value={text}
             onChange={onTextChange}
             onKeyDown={handleKeyDown}
-            placeholder={editingMessage ? 'Edit your message...' : selectedFile ? 'Add a caption...' : 'Message... (Enter to send, Shift+Enter for new line)'}
-            inputProps={{ 'aria-label': 'Message input', maxLength: 1000 }}
+            placeholder={
+              editingMessage
+                ? 'Edit your message...'
+                : selectedFile
+                  ? 'Add a caption...'
+                  : 'Message... (Enter to send, Shift+Enter for new line)'
+            }
             disabled={disabled}
             sx={{ flex: 1, minWidth: 0, '& .MuiOutlinedInput-root': { bgcolor: 'action.hover' } }}
           />
           {!text.trim() && !selectedFile && !editingMessage ? (
             <Tooltip title="Record voice message">
-              <span><IconButton type="button" aria-label="Record voice message" onClick={onStartRecording} disabled={disabled} color="primary"><Mic /></IconButton></span>
+              <span>
+                <IconButton
+                  type="button"
+                  aria-label="Record voice message"
+                  onClick={onStartRecording}
+                  disabled={disabled}
+                  color="primary"
+                >
+                  <Mic />
+                </IconButton>
+              </span>
             </Tooltip>
           ) : (
             <Tooltip title={editingMessage ? 'Save edit' : 'Send message'}>
-              <span><IconButton type="submit" aria-label={editingMessage ? 'Save edit' : 'Send message'} disabled={disabled || (!text.trim() && !selectedFile)} color="primary"><Send /></IconButton></span>
+              <span>
+                <IconButton
+                  type="submit"
+                  aria-label={editingMessage ? 'Save edit' : 'Send message'}
+                  disabled={disabled || (!text.trim() && !selectedFile)}
+                  color="primary"
+                >
+                  <Send />
+                </IconButton>
+              </span>
             </Tooltip>
           )}
         </Stack>

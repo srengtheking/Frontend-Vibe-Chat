@@ -1,4 +1,4 @@
-import { Outlet, Navigate, Link } from 'react-router-dom';
+import { Outlet, Navigate, Link, NavLink } from 'react-router-dom';
 import {
   AppBar,
   Box,
@@ -37,23 +37,48 @@ export default function AdminLayout() {
         <AppBar position="static" color="inherit">
           <Toolbar sx={{ gap: 1.5 }}>
             <Shield color="primary" />
-            <Typography variant="subtitle1" sx={{ flex: 1 }}>VibeChat Admin</Typography>
+            <Typography variant="subtitle1" sx={{ flex: 1 }}>
+              VibeChat Admin
+            </Typography>
             <ThemeToggle />
-            <Button component={Link} to="/" startIcon={<ArrowBack />}>Exit Panel</Button>
+            <Button component={Link} to="/" startIcon={<ArrowBack />}>
+              Exit Panel
+            </Button>
           </Toolbar>
         </AppBar>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '240px minmax(0, 1fr)' }, gap: 2, alignItems: 'start' }}>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: 'minmax(0,1fr)', md: '240px minmax(0, 1fr)' },
+            gap: 2,
+            alignItems: 'start',
+          }}
+        >
           <Paper component="nav" aria-label="Admin navigation">
             <List>
               {items.map((item) => (
-                <ListItemButton key={item.to} component={Link} to={item.to}>
+                <ListItemButton
+                  key={item.to}
+                  component={NavLink}
+                  end
+                  to={item.to}
+                  sx={{
+                    '&.active': {
+                      bgcolor: 'action.selected',
+                      color: 'accent.main',
+                      '& .MuiListItemIcon-root': { color: 'inherit' },
+                    },
+                  }}
+                >
                   <ListItemIcon>{item.icon}</ListItemIcon>
                   <ListItemText primary={item.label} />
                 </ListItemButton>
               ))}
             </List>
           </Paper>
-          <Box component="main" sx={{ minWidth: 0 }}><Outlet /></Box>
+          <Box component="main" sx={{ minWidth: 0 }}>
+            <Outlet />
+          </Box>
         </Box>
       </Stack>
     </Container>

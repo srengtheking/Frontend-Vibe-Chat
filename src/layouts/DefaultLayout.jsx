@@ -1,9 +1,19 @@
-import {Alert,Box,Button,Container,Paper,BottomNavigation,BottomNavigationAction,Stack,Snackbar} from '@mui/material'
-import Home from '@mui/icons-material/HomeOutlined'
-import Flame from '@mui/icons-material/LocalFireDepartmentOutlined'
-import MessageSquare from '@mui/icons-material/ChatBubbleOutlined'
-import User from '@mui/icons-material/PersonOutlined'
-import Shield from '@mui/icons-material/ShieldOutlined'
+import {
+  Alert,
+  Box,
+  Button,
+  Container,
+  Paper,
+  BottomNavigation,
+  BottomNavigationAction,
+  Stack,
+  Snackbar,
+} from '@mui/material';
+import Home from '@mui/icons-material/HomeOutlined';
+import Flame from '@mui/icons-material/LocalFireDepartmentOutlined';
+import MessageSquare from '@mui/icons-material/ChatBubbleOutlined';
+import User from '@mui/icons-material/PersonOutlined';
+import Shield from '@mui/icons-material/ShieldOutlined';
 import useRealtime from '../useRealtime';
 import Rail from '../components/Rail';
 import { useState, useEffect } from 'react';
@@ -109,12 +119,117 @@ export default function DefaultLayout() {
     mobileLinks.push({ to: '/admin', label: 'Admin', icon: Shield });
   }
 
-return <Box sx={isChatRoute?{height:'100dvh',display:'flex',flexDirection:'column',overflow:'hidden'}:{minHeight:'100dvh'}}>
-{(isOffline||socketDown)&&<Alert severity="warning" action={<Button color="inherit" onClick={handleManualReconnect} disabled={reconnecting}>Retry</Button>}>{isOffline?'You are offline. Messages will retry when your connection returns.':'Live updates disconnected. Reconnecting...'}</Alert>}
-<Box sx={{position:'sticky',top:0,zIndex:1100,display:isChatRoute?{xs:'none',sm:'block'}:'block'}}><Navbar links={mobileLinks}/></Box>
-<Container maxWidth={false} disableGutters sx={{width:1,maxWidth:1320,display:'grid',gridTemplateColumns:isChatRoute?{xs:'minmax(0,1fr)',lg:'196px minmax(0,1fr)'}:{xs:'minmax(0,680px)',md:'210px minmax(0,680px)',lg:'1fr 680px 1fr'},justifyContent:'center',alignItems:isChatRoute?'stretch':'start',gap:{xs:0,md:2,lg:2.5},px:{xs:isChatRoute?0:1.5,sm:2,lg:3},pt:{xs:isChatRoute?0:2,sm:2.5},pb:isChatRoute?{xs:0,sm:1.5}:{xs:'calc(80px + env(safe-area-inset-bottom))',md:3},...(isChatRoute&&{minHeight:0,flex:1,gridTemplateRows:'minmax(0,1fr)'})}}>
-<Box sx={{display:isChatRoute?{xs:'none',lg:'block'}:{xs:'none',md:'block'},position:'sticky',top:88,alignSelf:'start'}}><Sidebar/></Box>
-<Box component="main" sx={{minWidth:0,minHeight:0,...(isChatRoute&&{display:'flex',flexDirection:'column'})}}><Push prompt/><Outlet/></Box>{!isChatRoute&&<Rail/>}
-</Container>
-<Snackbar open={!!toasts.length} anchorOrigin={{vertical:'top',horizontal:'right'}}><Stack spacing={1}>{toasts.map(t=><Alert key={t.id} severity={t.type==='error'?'error':'success'}>{t.commenter_nickname?t.commenter_nickname+' commented on your post':t.title||'Notification'}<br/>{t.content||t.message}</Alert>)}</Stack></Snackbar>
-{!isChatRoute&&<Paper square sx={{display:{md:'none'},position:'fixed',bottom:0,left:0,right:0,zIndex:1100,pb:'env(safe-area-inset-bottom)'}}><BottomNavigation showLabels value={location.pathname} aria-label="Mobile navigation">{mobileLinks.map(l=><BottomNavigationAction key={l.to} value={l.to} component={NavLink} to={l.to} end={l.exact} label={l.label} icon={<l.icon/>}/>)}</BottomNavigation></Paper>}</Box>}
+  return (
+    <Box
+      sx={
+        isChatRoute
+          ? { height: '100dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }
+          : { minHeight: '100dvh' }
+      }
+    >
+      {(isOffline || socketDown) && (
+        <Alert
+          severity="warning"
+          action={
+            <Button color="inherit" onClick={handleManualReconnect} disabled={reconnecting}>
+              Retry
+            </Button>
+          }
+        >
+          {isOffline
+            ? 'You are offline. Messages will retry when your connection returns.'
+            : 'Live updates disconnected. Reconnecting...'}
+        </Alert>
+      )}
+      <Box
+        sx={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 1100,
+          display: isChatRoute ? { xs: 'none', sm: 'block' } : 'block',
+        }}
+      >
+        <Navbar links={mobileLinks} />
+      </Box>
+      <Container
+        maxWidth={false}
+        disableGutters
+        sx={{
+          width: 1,
+          maxWidth: 1320,
+          display: 'grid',
+          gridTemplateColumns: isChatRoute
+            ? { xs: 'minmax(0,1fr)', lg: '196px minmax(0,1fr)' }
+            : { xs: 'minmax(0,680px)', md: '210px minmax(0,680px)', lg: '1fr 680px 1fr' },
+          justifyContent: 'center',
+          alignItems: isChatRoute ? 'stretch' : 'start',
+          gap: { xs: 0, md: 2, lg: 2.5 },
+          px: { xs: isChatRoute ? 0 : 1.5, sm: 2, lg: 3 },
+          pt: { xs: isChatRoute ? 0 : 2, sm: 2.5 },
+          pb: isChatRoute ? { xs: 0, sm: 1.5 } : { xs: 'calc(80px + env(safe-area-inset-bottom))', md: 3 },
+          ...(isChatRoute && { minHeight: 0, flex: 1, gridTemplateRows: 'minmax(0,1fr)' }),
+        }}
+      >
+        <Box
+          sx={{
+            display: isChatRoute ? { xs: 'none', lg: 'block' } : { xs: 'none', md: 'block' },
+            position: 'sticky',
+            top: 88,
+            alignSelf: 'start',
+          }}
+        >
+          <Sidebar />
+        </Box>
+        <Box
+          component="main"
+          sx={{ minWidth: 0, minHeight: 0, ...(isChatRoute && { display: 'flex', flexDirection: 'column' }) }}
+        >
+          <Push prompt />
+          <Outlet />
+        </Box>
+        {!isChatRoute && <Rail />}
+      </Container>
+      <Snackbar open={!!toasts.length} anchorOrigin={{ vertical: 'top', horizontal: 'right' }}>
+        <Stack spacing={1}>
+          {toasts.map((t) => (
+            <Alert key={t.id} severity={t.type === 'error' ? 'error' : 'success'}>
+              {t.commenter_nickname
+                ? t.commenter_nickname + ' commented on your post'
+                : t.title || 'Notification'}
+              <br />
+              {t.content || t.message}
+            </Alert>
+          ))}
+        </Stack>
+      </Snackbar>
+      {!isChatRoute && (
+        <Paper
+          square
+          sx={{
+            display: { md: 'none' },
+            position: 'fixed',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            zIndex: 1100,
+            pb: 'env(safe-area-inset-bottom)',
+          }}
+        >
+          <BottomNavigation showLabels value={location.pathname} aria-label="Mobile navigation">
+            {mobileLinks.map((l) => (
+              <BottomNavigationAction
+                key={l.to}
+                value={l.to}
+                component={NavLink}
+                to={l.to}
+                end={l.exact}
+                label={l.label}
+                icon={<l.icon />}
+              />
+            ))}
+          </BottomNavigation>
+        </Paper>
+      )}
+    </Box>
+  );
+}

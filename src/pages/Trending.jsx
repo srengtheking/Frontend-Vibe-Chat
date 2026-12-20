@@ -18,7 +18,7 @@ export default function Trending() {
   return (
     <Stack component={motion.div} spacing={2} sx={{ maxWidth: 680, mx: 'auto' }}>
       <Card sx={{ p: 3 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" gap={2}>
+        <Stack sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 2 }} direction="row">
           <Box>
             <Typography variant="h5" component="h1">
               <Flame color="error" sx={{ verticalAlign: 'middle', mr: 1 }} />

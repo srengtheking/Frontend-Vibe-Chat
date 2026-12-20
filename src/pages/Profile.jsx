@@ -115,23 +115,59 @@ export default function Profile() {
 
   return (
     <Stack spacing={2} sx={{ maxWidth: 680, mx: 'auto', pb: 6 }}>
-      <Box aria-hidden="true" sx={{ height: 136, bgcolor: 'primary.dark', borderRadius: '12px 12px 0 0', mb: -6 }} />
-      <Card sx={{ p: 3, pt: 0 }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2.5} alignItems="center">
-          <Avatar name={nickname || guest?.nickname} color={avatarColor} size="xl" status="online" />
-          <Box sx={{ textAlign: { xs: 'center', sm: 'left' }, minWidth: 0, flex: 1 }}>
-            <Stack direction="row" spacing={1} alignItems="center" justifyContent={{ xs: 'center', sm: 'flex-start' }}>
-              <Typography component="h1" variant="h5">{guest?.nickname}</Typography>
-              {guest?.is_admin && <Chip icon={<AdminPanelSettings />} label="Admin" size="small" color="primary" />}
-            </Stack>
-            <Typography color="text.secondary">{guest?.bio || 'Active and visible in chat rooms'}</Typography>
-          </Box>
-        </Stack>
+      <Card>
+        <Box aria-hidden="true" sx={{ height: 112, bgcolor: 'primary.main' }} />
+        <Box sx={{ px: 2.5, pb: 2.5, mt: { xs: -5, sm: -2 } }}>
+          <Stack sx={{ alignItems: 'center' }} direction={{ xs: 'column', sm: 'row' }} spacing={2.5}>
+            <Avatar
+              name={nickname || guest?.nickname}
+              color={avatarColor}
+              size="xl"
+              status="online"
+              sx={{ border: 3, borderColor: 'background.paper' }}
+            />
+            <Box
+              sx={{
+                pt: { sm: 3 },
+                overflowWrap: 'anywhere',
+                textAlign: { xs: 'center', sm: 'left' },
+                minWidth: 0,
+                flex: 1,
+              }}
+            >
+              <Stack
+                sx={{
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  justifyContent: { xs: 'center', sm: 'flex-start' },
+                }}
+                direction="row"
+                spacing={1}
+              >
+                <Typography component="h1" variant="h5">
+                  {guest?.nickname}
+                </Typography>
+                {guest?.is_admin && (
+                  <Chip icon={<AdminPanelSettings />} label="Admin" size="small" color="primary" />
+                )}
+              </Stack>
+              <Typography color="text.secondary">
+                {guest?.bio || 'Active and visible in chat rooms'}
+              </Typography>
+            </Box>
+          </Stack>
+        </Box>
+        <Tabs
+          variant="fullWidth"
+          value={tab}
+          onChange={(_, value) => select(value)}
+          aria-label="Profile sections"
+        >
+          {['Posts', 'About', 'Photos'].map((value) => (
+            <Tab key={value} value={value} label={value} />
+          ))}
+        </Tabs>
       </Card>
-
-      <Tabs value={tab} onChange={(_, value) => select(value)} aria-label="Profile sections">
-        {['Posts', 'About', 'Photos'].map((value) => <Tab key={value} value={value} label={value} />)}
-      </Tabs>
       {tab !== 'About' ? (
         guest && <Timeline key={tab} id={guest.id} photos={tab === 'Photos'} />
       ) : (
@@ -141,8 +177,19 @@ export default function Profile() {
             <Grid size={{ xs: 12, md: 6 }}>
               <Card sx={{ p: 3 }}>
                 <Stack component="form" spacing={2} onSubmit={handleUpdateProfile}>
-                  <Typography variant="h6"><Edit sx={{ verticalAlign: 'middle', mr: 1 }} />Profile Settings</Typography>
-                  <TextField label="Bio" multiline minRows={3} maxRows={6} slotProps={{ htmlInput: { maxLength: 200 } }} value={bio} onChange={(e) => describe(e.target.value)} />
+                  <Typography variant="h6">
+                    <Edit sx={{ verticalAlign: 'middle', mr: 1 }} />
+                    Profile Settings
+                  </Typography>
+                  <TextField
+                    label="Bio"
+                    multiline
+                    minRows={3}
+                    maxRows={6}
+                    slotProps={{ htmlInput: { maxLength: 200 } }}
+                    value={bio}
+                    onChange={(e) => describe(e.target.value)}
+                  />
                   <TextField
                     id="profile-nickname"
                     label="Display Name"
@@ -166,20 +213,34 @@ export default function Profile() {
               <Stack spacing={2}>
                 <Card sx={{ p: 3 }}>
                   <Stack spacing={1.5}>
-                    <Typography variant="h6">{darkMode ? <DarkMode sx={{ verticalAlign: 'middle', mr: 1 }} /> : <LightMode sx={{ verticalAlign: 'middle', mr: 1 }} />}Appearance</Typography>
+                    <Typography variant="h6">
+                      {darkMode ? (
+                        <DarkMode sx={{ verticalAlign: 'middle', mr: 1 }} />
+                      ) : (
+                        <LightMode sx={{ verticalAlign: 'middle', mr: 1 }} />
+                      )}
+                      Appearance
+                    </Typography>
                     <Typography variant="body2" color="text.secondary">
                       Defaults to your system preference. Toggle manually at any time.
                     </Typography>
-                    <Stack direction="row" alignItems="center" justifyContent="space-between">
+                    <Stack sx={{ alignItems: 'center', justifyContent: 'space-between' }} direction="row">
                       <Typography>{darkMode ? 'Dark Mode' : 'Light Mode'}</Typography>
-                      <Switch checked={darkMode} onChange={toggleDarkMode} inputProps={{ 'aria-label': 'Toggle dark mode' }} />
+                      <Switch
+                        slotProps={{ input: { 'aria-label': 'Toggle dark mode' } }}
+                        checked={darkMode}
+                        onChange={toggleDarkMode}
+                      />
                     </Stack>
                   </Stack>
                 </Card>
                 {!guest?.is_admin && (
                   <Card sx={{ p: 3 }}>
                     <Stack component="form" spacing={2} onSubmit={handlePromoteAdmin}>
-                      <Typography variant="h6"><AdminPanelSettings sx={{ verticalAlign: 'middle', mr: 1 }} />Admin Access</Typography>
+                      <Typography variant="h6">
+                        <AdminPanelSettings sx={{ verticalAlign: 'middle', mr: 1 }} />
+                        Admin Access
+                      </Typography>
                       <TextField
                         type="password"
                         value={adminKey}
@@ -189,7 +250,9 @@ export default function Profile() {
                       />
                       {adminSuccess && <Alert severity="success">Admin access granted.</Alert>}
                       {adminError && <Alert severity="error">{adminError}</Alert>}
-                      <Button type="submit" disabled={!adminKey.trim() || loading}>Verify Key</Button>
+                      <Button type="submit" disabled={!adminKey.trim() || loading}>
+                        Verify Key
+                      </Button>
                     </Stack>
                   </Card>
                 )}

@@ -46,7 +46,18 @@ export default function Settings() {
     <Card component="section" sx={{ p: 2.5 }}>
       <Stack spacing={1}>
         <Typography variant="h6">Notification settings</Typography>
-        {error && <Alert severity="error" action={<Button color="inherit" onClick={load}>Retry</Button>}>Settings unavailable.</Alert>}
+        {error && (
+          <Alert
+            severity="error"
+            action={
+              <Button color="inherit" onClick={load}>
+                Retry
+              </Button>
+            }
+          >
+            Settings unavailable.
+          </Alert>
+        )}
         {prefs &&
           Object.entries(labels).map(([name, label]) => (
             <FormControlLabel
@@ -56,10 +67,10 @@ export default function Settings() {
               sx={{ m: 0, minHeight: 48, justifyContent: 'space-between' }}
               control={
                 <Switch
+                  slotProps={{ input: { 'aria-label': label } }}
                   disabled={busy || (name !== 'mute_all' && prefs.mute_all)}
                   checked={!!prefs[name]}
                   onChange={() => toggle(name)}
-                  inputProps={{ 'aria-label': label }}
                 />
               }
             />

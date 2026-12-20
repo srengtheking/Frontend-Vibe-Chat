@@ -1,8 +1,18 @@
-import {Alert,Container,Stack,Skeleton,Typography,TextField,Card,Tabs,Tab,Button} from '@mui/material'
-import Forum from '@mui/icons-material/ForumRounded'
+import {
+  Alert,
+  Container,
+  Stack,
+  Skeleton,
+  Typography,
+  TextField,
+  Card,
+  Tabs,
+  Tab,
+  Button,
+} from '@mui/material';
+import Forum from '@mui/icons-material/ForumRounded';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-
 
 // Eager Pages
 import Home from './pages/Home';
@@ -31,8 +41,15 @@ import Avatar from './components/Avatar';
 import { AVATAR_COLORS } from './utils/avatarColors';
 import ThemeToggle from './components/ThemeToggle';
 
-import ColorPicker from './components/ColorPicker'
-function RouteFallback(){return <Stack spacing={2} aria-label="Loading page" sx={{maxWidth:680,mx:'auto',p:2}}><Skeleton width="40%" height={36}/><Skeleton height={200}/></Stack>}
+import ColorPicker from './components/ColorPicker';
+function RouteFallback() {
+  return (
+    <Stack spacing={2} aria-label="Loading page" sx={{ maxWidth: 680, mx: 'auto', p: 2 }}>
+      <Skeleton width="40%" height={36} />
+      <Skeleton height={200} />
+    </Stack>
+  );
+}
 export default function App() {
   const { isAuthenticated, register, login, initAuth, initDarkMode, error, setError } = useAuthStore();
 
@@ -74,22 +91,90 @@ export default function App() {
         ? nickname.trim() || username.trim() || 'VibeChat'
         : username.trim() || 'VibeChat';
 
-const registerMode=authMode==='register'
-return <Container maxWidth="sm" sx={{minHeight:'100dvh',display:'grid',placeContent:'center',py:3}}>
-<Stack spacing={1} sx={{width:'min(448px,calc(100vw - 32px))',alignItems:'end'}}><ThemeToggle/>
-<Card component="main" sx={{p:{xs:2.5,sm:4},width:1}}>
-<Stack spacing={1} sx={{alignItems:'center',textAlign:'center'}}>{registerMode?<Avatar name={previewName} color={avatarColor} size="xl"/>:<Forum sx={{p:1.5,fontSize:64,color:'white',bgcolor:'primary.main',borderRadius:1}}/>}
-<Typography variant="h5" component="h1" sx={{fontWeight:700}}>VibeChat</Typography>
-<Typography variant="body2" color="text.secondary">{registerMode?'Pick a username and avatar color to start chatting.':'Sign in to join rooms and direct messages.'}</Typography></Stack>
-<Tabs variant="fullWidth" value={authMode} onChange={(_,v)=>{setAuthMode(v);setError(null)}} aria-label="Authentication mode" sx={{my:3}}><Tab value="login" label="Sign In"/><Tab value="register" label="Create Account"/></Tabs>
-<Stack component="form" spacing={2.5} onSubmit={handleSubmit}>
-<TextField label="Username" placeholder="e.g. alex_dev" autoComplete="username" required value={username} slotProps={{htmlInput:{maxLength:20}}} onChange={e=>setUsername(e.target.value)}/>
-<TextField type="password" required label="Password" placeholder="Enter your password" autoComplete={registerMode?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)}/>
-{registerMode&&<TextField label="Display Name" placeholder="How others see you" value={nickname} slotProps={{htmlInput:{maxLength:20}}} onChange={e=>setNickname(e.target.value)}/>}
-{registerMode&&<Stack spacing={1}><Typography variant="subtitle2">Avatar Color</Typography><ColorPicker value={avatarColor} onChange={setAvatarColor}/></Stack>}
-{error&&<Alert severity="error">{error}</Alert>}
-<Button type="submit" variant="contained" disabled={joining||!username.trim()||!password.trim()}>{joining?'Please wait...':registerMode?'Join VibeChat':'Sign In'}</Button>
-</Stack></Card></Stack></Container>}
+    const registerMode = authMode === 'register';
+    return (
+      <Container maxWidth="sm" sx={{ minHeight: '100dvh', display: 'grid', placeContent: 'center', py: 3 }}>
+        <Stack spacing={1} sx={{ width: 'min(448px,calc(100vw - 32px))', alignItems: 'end' }}>
+          <ThemeToggle />
+          <Card component="main" sx={{ p: { xs: 2.5, sm: 4 }, width: 1 }}>
+            <Stack spacing={1} sx={{ alignItems: 'center', textAlign: 'center' }}>
+              {registerMode ? (
+                <Avatar name={previewName} color={avatarColor} size="xl" />
+              ) : (
+                <Forum
+                  sx={{ p: 1.5, fontSize: 64, color: 'white', bgcolor: 'primary.main', borderRadius: 1 }}
+                />
+              )}
+              <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
+                VibeChat
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {registerMode
+                  ? 'Pick a username and avatar color to start chatting.'
+                  : 'Sign in to join rooms and direct messages.'}
+              </Typography>
+            </Stack>
+            <Tabs
+              variant="fullWidth"
+              value={authMode}
+              onChange={(_, v) => {
+                setAuthMode(v);
+                setError(null);
+              }}
+              aria-label="Authentication mode"
+              sx={{ my: 3 }}
+            >
+              <Tab value="login" label="Sign In" />
+              <Tab value="register" label="Create Account" />
+            </Tabs>
+            <Stack component="form" spacing={2.5} onSubmit={handleSubmit}>
+              <TextField
+                label="Username"
+                placeholder="e.g. alex_dev"
+                autoComplete="username"
+                required
+                value={username}
+                slotProps={{ htmlInput: { maxLength: 20 } }}
+                onChange={(e) => setUsername(e.target.value)}
+              />
+              <TextField
+                type="password"
+                required
+                label="Password"
+                placeholder="Enter your password"
+                autoComplete={registerMode ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              {registerMode && (
+                <TextField
+                  label="Display Name"
+                  placeholder="How others see you"
+                  value={nickname}
+                  slotProps={{ htmlInput: { maxLength: 20 } }}
+                  onChange={(e) => setNickname(e.target.value)}
+                />
+              )}
+              {registerMode && (
+                <Stack spacing={1}>
+                  <Typography variant="subtitle2">Avatar Color</Typography>
+                  <ColorPicker value={avatarColor} onChange={setAvatarColor} />
+                </Stack>
+              )}
+              {error && <Alert severity="error">{error}</Alert>}
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={joining || !username.trim() || !password.trim()}
+              >
+                {joining ? 'Please wait...' : registerMode ? 'Join VibeChat' : 'Sign In'}
+              </Button>
+            </Stack>
+          </Card>
+        </Stack>
+      </Container>
+    );
+  }
   return (
     <BrowserRouter>
       <Suspense fallback={<RouteFallback />}>
@@ -117,4 +202,3 @@ return <Container maxWidth="sm" sx={{minHeight:'100dvh',display:'grid',placeCont
     </BrowserRouter>
   );
 }
-

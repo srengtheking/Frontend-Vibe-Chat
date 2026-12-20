@@ -18,18 +18,22 @@ export default function PostDetails() {
 
   return (
     <Stack spacing={2} sx={{ maxWidth: 680, mx: 'auto', pb: 6 }}>
-      <Button startIcon={<ArrowBack />} onClick={() => navigate('/')}>Back to Feed</Button>
+      <Button startIcon={<ArrowBack />} onClick={() => navigate('/')}>
+        Back to Feed
+      </Button>
       {loading ? (
         <LoadingSkeleton />
       ) : error ? (
         <Card sx={{ p: 4 }}>
-          <Stack spacing={1.5} alignItems="center" textAlign="center">
+          <Stack sx={{ alignItems: 'center', textAlign: 'center' }} spacing={1.5}>
             <ErrorOutline color="error" sx={{ fontSize: 36 }} />
             <Typography variant="h6">Post Unavailable</Typography>
             <Typography color="text.secondary">
               {error || 'This post has been deleted or does not exist.'}
             </Typography>
-            <Button variant="contained" onClick={() => navigate('/')}>Go back to feed</Button>
+            <Button variant="contained" onClick={() => navigate('/')}>
+              Go back to feed
+            </Button>
           </Stack>
         </Card>
       ) : currentPost ? (

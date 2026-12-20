@@ -1,4 +1,17 @@
-import {Box,Typography,List,ListItem,Button,Stack} from '@mui/material'
+import DeleteDialog from './DeleteDialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogActions,
+  TextField,
+  Box,
+  Typography,
+  List,
+  ListItem,
+  Button,
+  Stack,
+} from '@mui/material';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import client from '../api/client';
 import useAuthStore from '../store/useAuthStore';
@@ -67,10 +80,11 @@ export default function CommentList({ postId }) {
       fail(true);
     }
   }
-  async function act(c, kind) {
+  const [editing, setEditing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  async function act(c, kind, content = null) {
     const path = '/comments/' + c.id;
-    const content = kind === 'edit' ? prompt('Edit comment', c.content) : null;
-    if ((kind === 'edit' && !content?.trim()) || (kind === 'delete' && !confirm('Delete comment?'))) return;
+    if (kind === 'edit' && !content?.trim()) return;
     change(c.id, (row) =>
       kind === 'delete'
         ? null
@@ -91,12 +105,108 @@ export default function CommentList({ postId }) {
     }
   }
   function render(c, nested = false) {
-return <ListItem disableGutters key={c.id} sx={{display:'block',pl:nested?2.5:0,py:.5}}>
-<Box sx={{p:1.5,bgcolor:'action.hover',borderRadius:1}}><Button color="inherit" onClick={()=>openUserProfile(c.guest.id)} sx={{gap:1,p:0}}><Avatar size="sm" name={c.guest.nickname} avatarUrl={c.guest.avatar_url}/>{c.guest.nickname}</Button><Typography variant="body2" sx={{overflowWrap:'anywhere',whiteSpace:'pre-wrap'}}>{c.content}</Typography></Box>
-{c.pending?'Sending...':<Stack direction="row" sx={{alignItems:'center',gap:.5,flexWrap:'wrap'}}><Typography variant="caption" color="text.secondary">{timeAgo(c.created_at)}</Typography>
-<Button size="small" aria-pressed={c.liked} onClick={()=>act(c,'like')}>{c.liked?'Unlike':'Like'} {c.likes_count}</Button>
-{!nested&&<Button size="small" onClick={()=>target(reply===c.id?null:c.id)}>Reply</Button>}
-{guest.id===c.guest.id&&<Button size="small" onClick={()=>act(c,'edit')}>Edit</Button>}
-{(guest.is_admin||guest.id===c.guest.id)&&<Button color="error" size="small" onClick={()=>act(c,'delete')}>Delete</Button>}</Stack>}
-{c.replies?.length>0&&<List disablePadding>{c.replies.map(r=>render(r,true))}</List>}{reply===c.id&&<CommentForm postId={postId} parentId={c.id} placeholder="Write a reply" onPending={pending} onCommentAdded={refresh}/>}</ListItem>}
-return <Box><CommentForm postId={postId} onPending={pending} onCommentAdded={refresh}/>{error&&<Button onClick={reload}>Update failed. Retry</Button>}<List>{rows.map(c=>render(c))}</List>{cursor&&<Button onClick={()=>{pages.current++;reload()}}>View more comments</Button>}</Box>}
+    return (
+      <ListItem disableGutters key={c.id} sx={{ display: 'block', pl: nested ? 2.5 : 0, py: 0.5 }}>
+        <Box sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 1 }}>
+          <Button color="inherit" onClick={() => openUserProfile(c.guest.id)} sx={{ gap: 1, p: 0 }}>
+            <Avatar size="sm" name={c.guest.nickname} avatarUrl={c.guest.avatar_url} />
+            {c.guest.nickname}
+          </Button>
+          <Typography variant="body2" sx={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
+            {c.content}
+          </Typography>
+        </Box>
+        {c.pending ? (
+          'Sending...'
+        ) : (
+          <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+            <Typography variant="caption" color="text.secondary">
+              {timeAgo(c.created_at)}
+            </Typography>
+            <Button size="small" aria-pressed={c.liked} onClick={() => act(c, 'like')}>
+              {c.liked ? 'Unlike' : 'Like'} {c.likes_count}
+            </Button>
+            {!nested && (
+              <Button size="small" onClick={() => target(reply === c.id ? null : c.id)}>
+                Reply
+              </Button>
+            )}
+            {guest.id === c.guest.id && (
+              <Button size="small" onClick={() => setEditing({ comment: c, value: c.content })}>
+                Edit
+              </Button>
+            )}
+            {(guest.is_admin || guest.id === c.guest.id) && (
+              <Button color="error" size="small" onClick={() => setDeleting(c)}>
+                Delete
+              </Button>
+            )}
+          </Stack>
+        )}
+        {c.replies?.length > 0 && <List disablePadding>{c.replies.map((r) => render(r, true))}</List>}
+        {reply === c.id && (
+          <CommentForm
+            postId={postId}
+            parentId={c.id}
+            placeholder="Write a reply"
+            onPending={pending}
+            onCommentAdded={refresh}
+          />
+        )}
+      </ListItem>
+    );
+  }
+  return (
+    <Box>
+      <CommentForm postId={postId} onPending={pending} onCommentAdded={refresh} />
+      {error && <Button onClick={reload}>Update failed. Retry</Button>}
+      <DeleteDialog
+        item="comment"
+        open={!!deleting}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => {
+          setDeleting(null);
+          act(deleting, 'delete');
+        }}
+      />
+      <Dialog open={!!editing} onClose={() => setEditing(null)} aria-labelledby="edit-comment">
+        <DialogTitle id="edit-comment">Edit comment</DialogTitle>
+        <DialogContent>
+          <TextField
+            sx={{ mt: 1 }}
+            autoFocus
+            label="Comment"
+            multiline
+            minRows={2}
+            value={editing?.value ?? ''}
+            onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditing(null)}>Cancel</Button>
+          <Button
+            variant="contained"
+            disabled={!editing?.value?.trim()}
+            onClick={() => {
+              act(editing.comment, 'edit', editing.value);
+              setEditing(null);
+            }}
+          >
+            Save
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <List>{rows.map((c) => render(c))}</List>
+      {cursor && (
+        <Button
+          onClick={() => {
+            pages.current++;
+            reload();
+          }}
+        >
+          View more comments
+        </Button>
+      )}
+    </Box>
+  );
+}

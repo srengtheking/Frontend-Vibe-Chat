@@ -66,7 +66,12 @@ export default function UserProfileModal() {
 
   const handleScroll = (event) => {
     const { scrollTop, scrollHeight, clientHeight } = event.target;
-    if (scrollHeight - scrollTop <= clientHeight + 50 && viewedGuestPostsHasMore && viewedGuestId && !viewedGuestLoading) {
+    if (
+      scrollHeight - scrollTop <= clientHeight + 50 &&
+      viewedGuestPostsHasMore &&
+      viewedGuestId &&
+      !viewedGuestLoading
+    ) {
       fetchViewedGuestPosts(viewedGuestId, viewedGuestPostsPage + 1);
     }
   };
@@ -97,32 +102,80 @@ export default function UserProfileModal() {
         >
           <Close />
         </IconButton>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2.5} alignItems="center">
+        <Stack sx={{ alignItems: 'center' }} direction={{ xs: 'column', md: 'row' }} spacing={2.5}>
           <Avatar size="xl" name={viewedGuestProfile?.nickname} avatarUrl={viewedGuestProfile?.avatar_url} />
           <Box sx={{ flex: 1, minWidth: 0, textAlign: { xs: 'center', md: 'left' } }}>
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} alignItems={{ xs: 'center', md: 'center' }}>
+            <Stack
+              sx={{ alignItems: { xs: 'center', md: 'center' } }}
+              direction={{ xs: 'column', md: 'row' }}
+              spacing={1}
+            >
               <Typography id="guest-profile-title" variant="h5" noWrap>
                 {viewedGuestProfile?.nickname || 'Anonymous Guest'}
               </Typography>
-              {isSelf && <Chip icon={<Sparkles />} label="You" size="small" sx={{ color: 'inherit', bgcolor: 'rgba(255,255,255,.16)' }} />}
+              {isSelf && (
+                <Chip
+                  icon={<Sparkles />}
+                  label="You"
+                  size="small"
+                  sx={{ color: 'inherit', bgcolor: 'rgba(255,255,255,.16)' }}
+                />
+              )}
             </Stack>
-            {viewedGuestProfile?.bio && <Typography sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{viewedGuestProfile.bio}</Typography>}
-            <Stack direction="row" spacing={2} justifyContent={{ xs: 'center', md: 'flex-start' }} flexWrap="wrap" sx={{ mt: 1 }}>
-              <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}><Calendar fontSize="inherit" />Member since {formatMemberSince(viewedGuestProfile?.created_at)}</Typography>
-              <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}><Book fontSize="inherit" />{viewedGuestProfile?.posts_count || 0} posts</Typography>
+            {viewedGuestProfile?.bio && (
+              <Typography sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{viewedGuestProfile.bio}</Typography>
+            )}
+            <Stack
+              direction="row"
+              spacing={2}
+              sx={{ justifyContent: { xs: 'center', md: 'flex-start' }, flexWrap: 'wrap', mt: 1 }}
+            >
+              <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Calendar fontSize="inherit" />
+                Member since {formatMemberSince(viewedGuestProfile?.created_at)}
+              </Typography>
+              <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Book fontSize="inherit" />
+                {viewedGuestProfile?.posts_count || 0} posts
+              </Typography>
             </Stack>
           </Box>
-          {!isSelf && <Button onClick={handleMessageClick} variant="contained" color="inherit" startIcon={<Chat />} sx={{ flexShrink: 0 }}>Chat Personal</Button>}
+          {!isSelf && (
+            <Button
+              onClick={handleMessageClick}
+              variant="contained"
+              color="inherit"
+              startIcon={<Chat />}
+              sx={{
+                flexShrink: 0,
+                bgcolor: 'background.paper',
+                color: 'accent.main',
+                '&:hover': { bgcolor: 'background.default' },
+              }}
+            >
+              Chat Personal
+            </Button>
+          )}
         </Stack>
       </DialogTitle>
-      <DialogContent onScroll={handleScroll} sx={{ p: { xs: 2, sm: 3 }, bgcolor: 'background.default', minHeight: 240 }}>
+      <DialogContent
+        onScroll={handleScroll}
+        sx={{ p: { xs: 2, sm: 3 }, bgcolor: 'background.default', minHeight: 240 }}
+      >
         <Stack spacing={2}>
-          <Typography variant="overline" fontWeight={700}>Posts Timeline</Typography>
+          <Typography sx={{ fontWeight: 700 }} variant="overline">
+            Posts Timeline
+          </Typography>
           {viewedGuestLoading && viewedGuestPosts.length === 0 ? (
-            <Stack spacing={1}><Skeleton height={120} /><Skeleton height={120} /></Stack>
+            <Stack spacing={1}>
+              <Skeleton height={120} />
+              <Skeleton height={120} />
+            </Stack>
           ) : viewedGuestPosts.length > 0 ? (
             <Stack spacing={2}>
-              {viewedGuestPosts.map((post) => <PostCard key={post.id} post={post} />)}
+              {viewedGuestPosts.map((post) => (
+                <PostCard key={post.id} post={post} />
+              ))}
               {viewedGuestPostsHasMore && <Skeleton height={48} />}
             </Stack>
           ) : (

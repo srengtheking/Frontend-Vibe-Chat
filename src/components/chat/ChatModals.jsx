@@ -32,7 +32,11 @@ import PushPin from '@mui/icons-material/PushPinOutlined';
 import Link from '@mui/icons-material/Link';
 
 function CloseButton({ onClick, label = 'Close dialog' }) {
-  return <IconButton aria-label={label} onClick={onClick}><Close /></IconButton>;
+  return (
+    <IconButton aria-label={label} onClick={onClick}>
+      <Close />
+    </IconButton>
+  );
 }
 
 export function CreateRoomModal({
@@ -48,27 +52,47 @@ export function CreateRoomModal({
 }) {
   return (
     <Dialog open={open} onClose={onClose} aria-labelledby="create-room-title">
-      <DialogTitle id="create-room-title" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <DialogTitle
+        id="create-room-title"
+        sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+      >
         Create Chat Room <CloseButton onClick={onClose} />
       </DialogTitle>
       <Box component="form" onSubmit={onSubmit}>
         <DialogContent>
           <Stack spacing={2}>
             <TextField
+              slotProps={{ htmlInput: { maxLength: 40 } }}
               label="Room Name"
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="e.g. design-critique"
-              inputProps={{ maxLength: 40 }}
               required
               autoFocus
             />
             <Box>
-              <Typography variant="subtitle2" sx={{ mb: 1 }}>Visibility</Typography>
-              <ToggleButtonGroup exclusive fullWidth value={visibility} onChange={(_, value) => value && setVisibility(value)} aria-label="Room visibility">
-                <ToggleButton value="public" aria-label="Public"><Public sx={{ mr: 0.5 }} />Public</ToggleButton>
-                <ToggleButton value="passcode" aria-label="Passcode"><Lock sx={{ mr: 0.5 }} />Passcode</ToggleButton>
-                <ToggleButton value="private" aria-label="Private"><VisibilityOff sx={{ mr: 0.5 }} />Private</ToggleButton>
+              <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                Visibility
+              </Typography>
+              <ToggleButtonGroup
+                exclusive
+                fullWidth
+                value={visibility}
+                onChange={(_, value) => value && setVisibility(value)}
+                aria-label="Room visibility"
+              >
+                <ToggleButton value="public" aria-label="Public">
+                  <Public sx={{ mr: 0.5 }} />
+                  Public
+                </ToggleButton>
+                <ToggleButton value="passcode" aria-label="Passcode">
+                  <Lock sx={{ mr: 0.5 }} />
+                  Passcode
+                </ToggleButton>
+                <ToggleButton value="private" aria-label="Private">
+                  <VisibilityOff sx={{ mr: 0.5 }} />
+                  Private
+                </ToggleButton>
               </ToggleButtonGroup>
             </Box>
             {visibility === 'passcode' && (
@@ -85,7 +109,9 @@ export function CreateRoomModal({
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="contained" disabled={!name.trim()}>Create Room</Button>
+          <Button type="submit" variant="contained" disabled={!name.trim()}>
+            Create Room
+          </Button>
         </DialogActions>
       </Box>
     </Dialog>
@@ -111,7 +137,10 @@ export function InviteModal({ open, onClose, roomName, roomId }) {
   return (
     <Dialog open={open} onClose={onClose} aria-labelledby="invite-title">
       <DialogTitle id="invite-title" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Link color="primary" />Invite to {roomName}<Box sx={{ flex: 1 }} /><CloseButton onClick={onClose} label="Close invite dialog" />
+        <Link color="primary" />
+        Invite to {roomName}
+        <Box sx={{ flex: 1 }} />
+        <CloseButton onClick={onClose} label="Close invite dialog" />
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
@@ -121,14 +150,22 @@ export function InviteModal({ open, onClose, roomName, roomId }) {
           <TextField
             value={inviteUrl}
             label="Invite URL"
-            inputProps={{ readOnly: true }}
-            slotProps={{ input: { endAdornment: <InputAdornment position="end">{copied && <Check color="success" />}</InputAdornment> } }}
+            slotProps={{
+              htmlInput: { readOnly: true },
+              input: {
+                endAdornment: (
+                  <InputAdornment position="end">{copied && <Check color="success" />}</InputAdornment>
+                ),
+              },
+            }}
           />
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Close</Button>
-        <Button variant="contained" onClick={handleCopy} startIcon={copied ? <Check /> : <Copy />}>{copied ? 'Copied' : 'Copy'}</Button>
+        <Button variant="contained" onClick={handleCopy} startIcon={copied ? <Check /> : <Copy />}>
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
       </DialogActions>
     </Dialog>
   );
@@ -138,7 +175,10 @@ export function PasscodeModal({ open, onClose, value, setValue, error, onSubmit 
   return (
     <Dialog open={open} onClose={onClose} aria-labelledby="passcode-title">
       <DialogTitle id="passcode-title" sx={{ display: 'flex', alignItems: 'center' }}>
-        <Lock color="primary" sx={{ mr: 1 }} />Enter Passcode<Box sx={{ flex: 1 }} /><CloseButton onClick={onClose} label="Close passcode dialog" />
+        <Lock color="primary" sx={{ mr: 1 }} />
+        Enter Passcode
+        <Box sx={{ flex: 1 }} />
+        <CloseButton onClick={onClose} label="Close passcode dialog" />
       </DialogTitle>
       <Box component="form" onSubmit={onSubmit}>
         <DialogContent>
@@ -156,7 +196,9 @@ export function PasscodeModal({ open, onClose, value, setValue, error, onSubmit 
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="contained" disabled={!value.trim()}>Join Room</Button>
+          <Button type="submit" variant="contained" disabled={!value.trim()}>
+            Join Room
+          </Button>
         </DialogActions>
       </Box>
     </Dialog>
@@ -166,7 +208,10 @@ export function PasscodeModal({ open, onClose, value, setValue, error, onSubmit 
 export function RequestAccessModal({ open, onClose, onConfirm }) {
   return (
     <Dialog open={open} onClose={onClose} aria-labelledby="request-title">
-      <DialogTitle id="request-title"><PersonAdd color="primary" sx={{ verticalAlign: 'middle', mr: 1 }} />Request Room Access</DialogTitle>
+      <DialogTitle id="request-title">
+        <PersonAdd color="primary" sx={{ verticalAlign: 'middle', mr: 1 }} />
+        Request Room Access
+      </DialogTitle>
       <DialogContent>
         <Typography color="text.secondary">
           This room is private. Send a request and the room creator can approve your access.
@@ -174,29 +219,26 @@ export function RequestAccessModal({ open, onClose, onConfirm }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={onConfirm}>Send Request</Button>
+        <Button variant="contained" onClick={onConfirm}>
+          Send Request
+        </Button>
       </DialogActions>
     </Dialog>
   );
 }
 
-export function SearchAndPinnedModal({
-  open,
-  onClose,
-  mode,
-  messages,
-  pinnedIds,
-  onJumpToMessage,
-  onUnpin,
-}) {
+export function SearchAndPinnedModal({ open, onClose, mode, messages, pinnedIds, onJumpToMessage, onUnpin }) {
   const [query, setQuery] = useState('');
   const filtered =
     mode === 'pinned'
       ? messages.filter((message) => pinnedIds.includes(message.id))
       : query.trim()
-        ? messages.filter((message) =>
-            (message.content || '').toLowerCase().includes(query.trim().toLowerCase()) ||
-            ((message.sender || message.guest)?.nickname || '').toLowerCase().includes(query.trim().toLowerCase()),
+        ? messages.filter(
+            (message) =>
+              (message.content || '').toLowerCase().includes(query.trim().toLowerCase()) ||
+              ((message.sender || message.guest)?.nickname || '')
+                .toLowerCase()
+                .includes(query.trim().toLowerCase()),
           )
         : [];
 
@@ -205,7 +247,8 @@ export function SearchAndPinnedModal({
       <DialogTitle id="message-search-title" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         {mode === 'pinned' ? <PushPin color="primary" /> : <Search color="primary" />}
         {mode === 'pinned' ? `Pinned Messages (${filtered.length})` : 'Search Messages'}
-        <Box sx={{ flex: 1 }} /><CloseButton onClick={onClose} />
+        <Box sx={{ flex: 1 }} />
+        <CloseButton onClick={onClose} />
       </DialogTitle>
       {mode === 'search' && (
         <DialogContent sx={{ pb: 1 }}>
@@ -215,11 +258,21 @@ export function SearchAndPinnedModal({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search by keyword or sender..."
             autoFocus
-            slotProps={{ input: { startAdornment: <InputAdornment position="start"><Search /></InputAdornment> } }}
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search />
+                  </InputAdornment>
+                ),
+              },
+            }}
           />
         </DialogContent>
       )}
-      <DialogContent sx={{ pt: mode === 'search' ? 0 : undefined, minHeight: 120, maxHeight: '60dvh', overflowY: 'auto' }}>
+      <DialogContent
+        sx={{ pt: mode === 'search' ? 0 : undefined, minHeight: 120, maxHeight: '60dvh', overflowY: 'auto' }}
+      >
         {!filtered.length ? (
           <Alert severity="info" icon={<ErrorOutline />}>
             {mode === 'pinned'
@@ -234,7 +287,9 @@ export function SearchAndPinnedModal({
               <ListItem
                 key={message.id}
                 disablePadding
-                secondaryAction={mode === 'pinned' && <Button onClick={() => onUnpin(message.id)}>Unpin</Button>}
+                secondaryAction={
+                  mode === 'pinned' && <Button onClick={() => onUnpin(message.id)}>Unpin</Button>
+                }
               >
                 <ListItemButton
                   onClick={() => {
@@ -244,9 +299,9 @@ export function SearchAndPinnedModal({
                   sx={{ borderRadius: 1 }}
                 >
                   <ListItemText
+                    slotProps={{ secondary: { noWrap: true } }}
                     primary={(message.sender || message.guest)?.nickname || 'User'}
                     secondary={message.content || 'Attachment'}
-                    secondaryTypographyProps={{ noWrap: true }}
                   />
                 </ListItemButton>
               </ListItem>

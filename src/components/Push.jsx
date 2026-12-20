@@ -84,28 +84,61 @@ export default function Push({ prompt = false }) {
     }
   }
 
-  if (!show) return <Snackbar open={Boolean(status)} autoHideDuration={3500} onClose={() => say('')} message={status} />;
+  if (!show)
+    return (
+      <Snackbar open={Boolean(status)} autoHideDuration={3500} onClose={() => say('')} message={status} />
+    );
 
   return (
     <>
       {prompt ? (
-        <Paper role="region" aria-label="Push notifications" sx={{ position: 'fixed', zIndex: 1200, bottom: { xs: 'calc(80px + env(safe-area-inset-bottom))', sm: 16 }, right: { xs: 12, sm: 16 }, left: { xs: 12, sm: 'auto' }, maxWidth: 360, p: 2 }}>
+        <Paper
+          role="region"
+          aria-label="Push notifications"
+          sx={{
+            position: 'fixed',
+            zIndex: 1200,
+            bottom: { xs: 'calc(80px + env(safe-area-inset-bottom))', sm: 16 },
+            right: { xs: 12, sm: 16 },
+            left: { xs: 12, sm: 'auto' },
+            maxWidth: 360,
+            p: 2,
+          }}
+        >
           <Stack spacing={1}>
-            <Typography variant="body2">Turn on notifications to know when someone reacts or replies.</Typography>
+            <Typography variant="body2">
+              Turn on notifications to know when someone reacts or replies.
+            </Typography>
             <Stack direction="row" spacing={1}>
-              <Button variant="contained" onClick={enable}>Enable push</Button>
+              <Button variant="contained" onClick={enable}>
+                Enable push
+              </Button>
               <Button onClick={dismiss}>Not now</Button>
             </Stack>
           </Stack>
         </Paper>
       ) : (
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          <Button variant="contained" onClick={enable}>Enable push</Button>
-          {supported && localStorage.getItem('push-' + user) && <Button onClick={disable}>Disable push</Button>}
-          {status && <Alert severity={status.includes('Could not') ? 'error' : 'success'}>{status}</Alert>}
+        <Stack sx={{ alignItems: 'center', flexWrap: 'wrap' }} direction="row" spacing={1}>
+          <Button variant="contained" onClick={enable}>
+            Enable push
+          </Button>
+          {supported && localStorage.getItem('push-' + user) && (
+            <Button onClick={disable}>Disable push</Button>
+          )}
+          {status && (
+            <Alert severity={status === 'Push enabled' || status === 'Push disabled' ? 'success' : 'warning'}>
+              {status}
+            </Alert>
+          )}
         </Stack>
       )}
-      {prompt && status && <Snackbar open autoHideDuration={3500} onClose={() => say('')}><Alert severity={status.includes('Could not') ? 'error' : 'success'}>{status}</Alert></Snackbar>}
+      {prompt && status && (
+        <Snackbar open autoHideDuration={3500} onClose={() => say('')}>
+          <Alert severity={status === 'Push enabled' || status === 'Push disabled' ? 'success' : 'warning'}>
+            {status}
+          </Alert>
+        </Snackbar>
+      )}
     </>
   );
 }

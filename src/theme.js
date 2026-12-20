@@ -42,16 +42,15 @@ export function appTheme(mode, reducedMotion) {
     },
     transitions: {
       duration: Object.fromEntries(
-        ['shortest', 'shorter', 'short', 'standard', 'complex', 'enteringScreen', 'leavingScreen'].map((key) => [
-          key,
-          duration,
-        ]),
+        ['shortest', 'shorter', 'short', 'standard', 'complex', 'enteringScreen', 'leavingScreen'].map(
+          (key) => [key, duration],
+        ),
       ),
     },
     components: {
       MuiCssBaseline: {
         styleOverrides: {
-          'a': { color: 'inherit', textDecoration: 'none' },
+          a: { color: 'inherit', textDecoration: 'none' },
           'button:focus-visible, a:focus-visible, [tabindex]:focus-visible, .Mui-focusVisible': {
             outline: `3px solid ${accent}`,
             outlineOffset: 2,
@@ -77,7 +76,7 @@ export function appTheme(mode, reducedMotion) {
       },
       MuiButtonBase: {
         defaultProps: { disableRipple: true },
-        styleOverrides: { root: { minHeight: 40 } },
+        styleOverrides: { root: { minHeight: 40, minWidth: 40 } },
       },
       MuiButton: {
         defaultProps: { disableElevation: true },
@@ -88,10 +87,14 @@ export function appTheme(mode, reducedMotion) {
           containedPrimary: {
             backgroundColor: palettes[mode].primary.main,
             color: palettes[mode].primary.contrastText,
-            '&:hover': { backgroundColor: dark ? '#4F46E5' : '#4338CA' },
+            '&:hover': { color: '#fff', backgroundColor: dark ? '#4F46E5' : '#4338CA' },
           },
         },
       },
+      MuiSwitch: {
+        styleOverrides: { root: { height: 40, padding: '13px 12px' }, switchBase: { padding: 10 } },
+      },
+      MuiSnackbar: { defaultProps: { transitionDuration: duration } },
       MuiIconButton: { styleOverrides: { root: { minWidth: 40, minHeight: 40 } } },
       MuiTextField: { defaultProps: { size: 'small', variant: 'outlined', fullWidth: true } },
       MuiOutlinedInput: {
@@ -125,12 +128,23 @@ export function appTheme(mode, reducedMotion) {
         },
       },
       MuiTabs: { styleOverrides: { indicator: { height: 3, transitionDuration: `${duration}ms` } } },
-      MuiTab: { styleOverrides: { root: { minWidth: 64, minHeight: 44, textTransform: 'none', '&.Mui-selected': { color: accent } } } },
-      MuiBottomNavigationAction: { styleOverrides: { root: { minWidth: 44, '&.Mui-selected': { color: accent } } } },
+      MuiTab: {
+        styleOverrides: {
+          root: { minWidth: 64, minHeight: 44, textTransform: 'none', '&.Mui-selected': { color: accent } },
+        },
+      },
+      MuiBottomNavigationAction: {
+        styleOverrides: { root: { minWidth: 44, '&.Mui-selected': { color: accent } } },
+      },
       MuiSkeleton: { defaultProps: { animation: false, variant: 'rounded' } },
       MuiPopover: { defaultProps: { transitionDuration: duration } },
       MuiCollapse: { defaultProps: { timeout: duration } },
-      MuiBackdrop: { styleOverrides: { root: { backgroundColor: '#05091699' }, invisible: { backgroundColor: 'transparent' } } },
+      MuiBackdrop: {
+        styleOverrides: {
+          root: { backgroundColor: '#05091699' },
+          invisible: { backgroundColor: 'transparent' },
+        },
+      },
     },
   });
 }

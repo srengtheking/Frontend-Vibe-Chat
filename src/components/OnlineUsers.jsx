@@ -11,7 +11,7 @@ export default function OnlineUsers() {
 
   return (
     <Card sx={{ p: 2.5, height: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
         <People color="primary" fontSize="small" />
         <Typography variant="subtitle1">Online Users ({onlineUsers.length})</Typography>
       </Stack>
@@ -27,7 +27,10 @@ export default function OnlineUsers() {
               <ListItemAvatar sx={{ minWidth: 40 }}>
                 <Avatar name={user.nickname} avatarUrl={user.avatar_url} size="xs" status="online" />
               </ListItemAvatar>
-              <ListItemText primary={`${user.nickname}${isSelf ? ' (You)' : ''}`} primaryTypographyProps={{ variant: 'body2', noWrap: true }} />
+              <ListItemText
+                slotProps={{ primary: { variant: 'body2', noWrap: true } }}
+                primary={`${user.nickname}${isSelf ? ' (You)' : ''}`}
+              />
             </ListItem>
           );
         })}

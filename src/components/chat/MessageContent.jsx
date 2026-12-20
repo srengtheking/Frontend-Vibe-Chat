@@ -23,13 +23,37 @@ function CodeBlock({ language, code }) {
 
   return (
     <Paper sx={{ my: 1, overflow: 'hidden', bgcolor: '#0f172a', color: '#f1f5f9', borderColor: '#334155' }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ px: 1.5, py: 0.5, borderBottom: 1, borderColor: '#334155', bgcolor: '#020617' }}>
-        <Typography variant="caption" sx={{ fontFamily: 'monospace', textTransform: 'uppercase', color: '#cbd5e1' }}>{language || 'code'}</Typography>
-        <Button size="small" onClick={handleCopy} startIcon={copied ? <Check /> : <Copy />} sx={{ color: '#e2e8f0' }}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          px: 1.5,
+          py: 0.5,
+          borderBottom: 1,
+          borderColor: '#334155',
+          bgcolor: '#020617',
+        }}
+      >
+        <Typography
+          variant="caption"
+          sx={{ fontFamily: 'monospace', textTransform: 'uppercase', color: '#cbd5e1' }}
+        >
+          {language || 'code'}
+        </Typography>
+        <Button
+          size="small"
+          onClick={handleCopy}
+          startIcon={copied ? <Check /> : <Copy />}
+          sx={{ color: '#e2e8f0' }}
+        >
           {copied ? 'Copied' : 'Copy'}
         </Button>
       </Stack>
-      <Box component="pre" sx={{ m: 0, p: 1.5, overflowX: 'auto', fontSize: 12, fontFamily: 'monospace', whiteSpace: 'pre' }}>
+      <Box
+        component="pre"
+        sx={{ m: 0, p: 1.5, overflowX: 'auto', fontSize: 12, fontFamily: 'monospace', whiteSpace: 'pre' }}
+      >
         <code>{code}</code>
       </Box>
     </Paper>
@@ -68,7 +92,11 @@ function renderInlineMarkdown(text, isOwn) {
             href={segment}
             target="_blank"
             rel="noopener noreferrer"
-            sx={{ color: isOwn ? '#e0e7ff' : 'primary.main', textDecoration: 'underline', overflowWrap: 'anywhere' }}
+            sx={{
+              color: isOwn ? '#e0e7ff' : 'primary.main',
+              textDecoration: 'underline',
+              overflowWrap: 'anywhere',
+            }}
           >
             {segment}
           </Box>
@@ -77,9 +105,11 @@ function renderInlineMarkdown(text, isOwn) {
 
       const boldParts = segment.split(/(\*\*[^*]+\*\*)/g);
       return boldParts.map((bold, boldIndex) =>
-        bold.startsWith('**') && bold.endsWith('**') && bold.length > 4
-          ? <strong key={`${idx}-${segmentIndex}-${boldIndex}`}>{bold.slice(2, -2)}</strong>
-          : <React.Fragment key={`${idx}-${segmentIndex}-${boldIndex}`}>{bold}</React.Fragment>,
+        bold.startsWith('**') && bold.endsWith('**') && bold.length > 4 ? (
+          <strong key={`${idx}-${segmentIndex}-${boldIndex}`}>{bold.slice(2, -2)}</strong>
+        ) : (
+          <React.Fragment key={`${idx}-${segmentIndex}-${boldIndex}`}>{bold}</React.Fragment>
+        ),
       );
     });
   });
@@ -100,7 +130,8 @@ export default function MessageContent({ content, isOwn }) {
   const regex = new RegExp(CODE_BLOCK_REGEX.source, 'g');
 
   while ((match = regex.exec(content)) !== null) {
-    if (match.index > lastIndex) segments.push({ type: 'text', value: content.slice(lastIndex, match.index) });
+    if (match.index > lastIndex)
+      segments.push({ type: 'text', value: content.slice(lastIndex, match.index) });
     segments.push({ type: 'code', language: match[1] || '', value: match[2].replace(/^\n+|\n+$/g, '') });
     lastIndex = regex.lastIndex;
   }
@@ -122,7 +153,12 @@ export default function MessageContent({ content, isOwn }) {
         segment.type === 'code' ? (
           <CodeBlock key={idx} language={segment.language} code={segment.value} />
         ) : (
-          <Typography key={idx} component="p" variant="body2" sx={{ m: 0, whiteSpace: 'pre-wrap', color: 'inherit' }}>
+          <Typography
+            key={idx}
+            component="p"
+            variant="body2"
+            sx={{ m: 0, whiteSpace: 'pre-wrap', color: 'inherit' }}
+          >
             {renderInlineMarkdown(segment.value, isOwn)}
           </Typography>
         ),
@@ -145,8 +181,17 @@ export default function MessageContent({ content, isOwn }) {
         >
           <Public color={isOwn ? 'inherit' : 'primary'} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="caption" fontWeight={700} noWrap display="block">{hostname}</Typography>
-            <Typography variant="caption" color={isOwn ? 'inherit' : 'text.secondary'} noWrap display="block">{firstUrl}</Typography>
+            <Typography sx={{ fontWeight: 700, display: 'block' }} variant="caption" noWrap>
+              {hostname}
+            </Typography>
+            <Typography
+              sx={{ display: 'block' }}
+              variant="caption"
+              color={isOwn ? 'inherit' : 'text.secondary'}
+              noWrap
+            >
+              {firstUrl}
+            </Typography>
           </Box>
           <ExternalLink fontSize="small" />
         </Paper>

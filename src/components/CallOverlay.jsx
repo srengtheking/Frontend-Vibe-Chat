@@ -1,13 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Box,
-  IconButton,
-  Paper,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material';
+import { Box, IconButton, Paper, Stack, Tooltip, Typography } from '@mui/material';
 import Phone from '@mui/icons-material/Call';
 import PhoneOff from '@mui/icons-material/CallEnd';
 import Video from '@mui/icons-material/Videocam';
@@ -97,7 +90,11 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
         return stream;
       } catch (err) {
         console.error('Media access error:', err);
-        alert('Camera/microphone access is required for calls.');
+        window.dispatchEvent(
+          new CustomEvent('app-toast', {
+            detail: { type: 'error', message: 'Camera/microphone access is required for calls.' },
+          }),
+        );
         onEnd();
         return null;
       }
@@ -279,55 +276,195 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        sx={{ position: 'fixed', inset: 0, zIndex: 1400, bgcolor: '#080d18', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'center', overflow: 'hidden' }}
+        sx={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 1400,
+          bgcolor: '#080d18',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          overflow: 'hidden',
+        }}
       >
         {isVideo && (
           <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-            <Box component="video" ref={remoteVideoRef} autoPlay playsInline sx={{ width: 1, height: 1, objectFit: 'cover' }} />
+            <Box
+              component="video"
+              ref={remoteVideoRef}
+              autoPlay
+              playsInline
+              sx={{ width: 1, height: 1, objectFit: 'cover' }}
+            />
             <Box
               component={motion.div}
               drag
               dragMomentum={false}
-              sx={{ position: 'absolute', top: 2, right: 2, width: { xs: 112, sm: 144 }, height: { xs: 160, sm: 192 }, borderRadius: 2, overflow: 'hidden', border: '2px solid #ffffff44', bgcolor: '#1e293b', zIndex: 2, cursor: 'grab' }}
+              sx={{
+                position: 'absolute',
+                top: 2,
+                right: 2,
+                width: { xs: 112, sm: 144 },
+                height: { xs: 160, sm: 192 },
+                borderRadius: 2,
+                overflow: 'hidden',
+                border: '2px solid #ffffff44',
+                bgcolor: '#1e293b',
+                zIndex: 2,
+                cursor: 'grab',
+              }}
             >
-              <Box component="video" ref={localVideoRef} autoPlay playsInline muted sx={{ width: 1, height: 1, objectFit: 'cover', transform: 'scaleX(-1)' }} />
-              {isVideoOff && <Box sx={{ position: 'absolute', inset: 0, bgcolor: '#0f172a', display: 'grid', placeItems: 'center', color: 'text.secondary' }}><VideoOff /></Box>}
+              <Box
+                component="video"
+                ref={localVideoRef}
+                autoPlay
+                playsInline
+                muted
+                sx={{ width: 1, height: 1, objectFit: 'cover', transform: 'scaleX(-1)' }}
+              />
+              {isVideoOff && (
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    inset: 0,
+                    bgcolor: '#0f172a',
+                    display: 'grid',
+                    placeItems: 'center',
+                    color: 'text.secondary',
+                  }}
+                >
+                  <VideoOff />
+                </Box>
+              )}
             </Box>
           </Box>
         )}
-        <Stack sx={{ position: 'relative', zIndex: 1, alignItems: 'center', textAlign: 'center', pt: { xs: 8, sm: 10 }, px: 3 }}>
-          <Paper sx={{ mb: 3, px: 1.5, py: 0.5, borderRadius: 5, bgcolor: callStatus === 'active' ? '#14532d' : callStatus === 'ringing' ? '#78350f' : '#334155', color: '#fff', border: 0 }}>
-            <Typography variant="caption" fontWeight={700}>
-              {callStatus === 'active' ? 'Connected' : callStatus === 'ringing' ? 'Ringing' : callStatus === 'ended' ? 'Call Ended' : 'Connecting'}
+        <Stack
+          sx={{
+            position: 'relative',
+            zIndex: 1,
+            alignItems: 'center',
+            textAlign: 'center',
+            pt: { xs: 8, sm: 10 },
+            px: 3,
+          }}
+        >
+          <Paper
+            sx={{
+              mb: 3,
+              px: 1.5,
+              py: 0.5,
+              borderRadius: 5,
+              bgcolor: callStatus === 'active' ? '#14532d' : callStatus === 'ringing' ? '#78350f' : '#334155',
+              color: '#fff',
+              border: 0,
+            }}
+          >
+            <Typography sx={{ fontWeight: 700 }} variant="caption">
+              {callStatus === 'active'
+                ? 'Connected'
+                : callStatus === 'ringing'
+                  ? 'Ringing'
+                  : callStatus === 'ended'
+                    ? 'Call Ended'
+                    : 'Connecting'}
             </Typography>
           </Paper>
           <Box sx={{ position: 'relative', mb: 2 }}>
-            <Avatar name={otherName} avatarUrl={otherAvatar} size="xl" sx={{ width: { xs: 96, sm: 112 }, height: { xs: 96, sm: 112 }, outline: callStatus === 'active' ? '4px solid #16a34a' : '4px solid #ffffff22' }} />
-            <Box sx={{ position: 'absolute', right: -8, bottom: -8, width: 36, height: 36, borderRadius: 1.5, bgcolor: 'primary.main', color: 'white', display: 'grid', placeItems: 'center' }}>{isVideo ? <Video /> : <Phone />}</Box>
+            <Avatar
+              name={otherName}
+              avatarUrl={otherAvatar}
+              size="xl"
+              sx={{
+                width: { xs: 96, sm: 112 },
+                height: { xs: 96, sm: 112 },
+                outline: callStatus === 'active' ? '4px solid #16a34a' : '4px solid #ffffff22',
+              }}
+            />
+            <Box
+              sx={{
+                position: 'absolute',
+                right: -8,
+                bottom: -8,
+                width: 36,
+                height: 36,
+                borderRadius: 1.5,
+                bgcolor: 'primary.main',
+                color: 'white',
+                display: 'grid',
+                placeItems: 'center',
+              }}
+            >
+              {isVideo ? <Video /> : <Phone />}
+            </Box>
           </Box>
-          <Typography variant="h5" color="white" fontWeight={800}>{otherName}</Typography>
+          <Typography sx={{ fontWeight: 800 }} variant="h5" color="white">
+            {otherName}
+          </Typography>
           <Typography color="#cbd5e1">{isVideo ? 'Video Call' : 'Voice Call'}</Typography>
         </Stack>
-        <Stack direction="row" spacing={2} alignItems="center" sx={{ position: 'relative', zIndex: 1, pb: { xs: 6, sm: 8 } }}>
+        <Stack
+          direction="row"
+          spacing={2}
+          sx={{ alignItems: 'center', position: 'relative', zIndex: 1, pb: { xs: 6, sm: 8 } }}
+        >
           <Tooltip title={isMuted ? 'Unmute microphone' : 'Mute microphone'}>
-            <IconButton aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'} onClick={toggleMute} sx={{ width: 56, height: 56, bgcolor: isMuted ? 'error.main' : '#ffffff22', color: 'white', '&:hover': { bgcolor: isMuted ? 'error.dark' : '#ffffff33' } }}>
+            <IconButton
+              aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
+              onClick={toggleMute}
+              sx={{
+                width: 56,
+                height: 56,
+                bgcolor: isMuted ? 'error.main' : '#ffffff22',
+                color: 'white',
+                '&:hover': { bgcolor: isMuted ? 'error.dark' : '#ffffff33' },
+              }}
+            >
               {isMuted ? <MicOff /> : <Mic />}
             </IconButton>
           </Tooltip>
           <Tooltip title="End call">
-            <IconButton aria-label="End call" onClick={() => endCall(true)} sx={{ width: 72, height: 72, bgcolor: 'error.main', color: 'white', '&:hover': { bgcolor: 'error.dark' } }}>
+            <IconButton
+              aria-label="End call"
+              onClick={() => endCall(true)}
+              sx={{
+                width: 72,
+                height: 72,
+                bgcolor: 'error.main',
+                color: 'white',
+                '&:hover': { bgcolor: 'error.dark' },
+              }}
+            >
               <PhoneOff fontSize="large" />
             </IconButton>
           </Tooltip>
           {isVideo && (
             <Tooltip title={isVideoOff ? 'Turn camera on' : 'Turn camera off'}>
-              <IconButton aria-label={isVideoOff ? 'Turn camera on' : 'Turn camera off'} onClick={toggleVideo} sx={{ width: 56, height: 56, bgcolor: isVideoOff ? 'error.main' : '#ffffff22', color: 'white', '&:hover': { bgcolor: isVideoOff ? 'error.dark' : '#ffffff33' } }}>
+              <IconButton
+                aria-label={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
+                onClick={toggleVideo}
+                sx={{
+                  width: 56,
+                  height: 56,
+                  bgcolor: isVideoOff ? 'error.main' : '#ffffff22',
+                  color: 'white',
+                  '&:hover': { bgcolor: isVideoOff ? 'error.dark' : '#ffffff33' },
+                }}
+              >
                 {isVideoOff ? <VideoOff /> : <Video />}
               </IconButton>
             </Tooltip>
           )}
         </Stack>
-        {callStatus === 'active' && isVideo && <Typography sx={{ position: 'absolute', bottom: 12, color: '#94a3b8', zIndex: 1 }} variant="caption">Drag the small window to reposition</Typography>}
+        {callStatus === 'active' && isVideo && (
+          <Typography
+            sx={{ position: 'absolute', bottom: 12, color: '#94a3b8', zIndex: 1 }}
+            variant="caption"
+          >
+            Drag the small window to reposition
+          </Typography>
+        )}
       </Box>
     </AnimatePresence>
   );
@@ -347,18 +484,56 @@ export function IncomingCallToast({ call, onAccept, onDecline }) {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -20 }}
-        sx={{ position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 1300, width: 'min(90vw, 400px)', p: 1.5, display: 'flex', alignItems: 'center', gap: 1.5 }}
+        sx={{
+          position: 'fixed',
+          top: 16,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 1300,
+          width: 'min(90vw, 400px)',
+          p: 1.5,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1.5,
+        }}
       >
         <Box sx={{ position: 'relative' }}>
           <Avatar name={call.callerNickname} avatarUrl={call.callerAvatar} size="md" />
-          <Box sx={{ position: 'absolute', right: -4, bottom: -4, width: 20, height: 20, borderRadius: '50%', bgcolor: 'primary.main', color: 'white', display: 'grid', placeItems: 'center' }}>{call.type === 'video' ? <Video sx={{ fontSize: 13 }} /> : <Phone sx={{ fontSize: 13 }} />}</Box>
+          <Box
+            sx={{
+              position: 'absolute',
+              right: -4,
+              bottom: -4,
+              width: 20,
+              height: 20,
+              borderRadius: '50%',
+              bgcolor: 'primary.main',
+              color: 'white',
+              display: 'grid',
+              placeItems: 'center',
+            }}
+          >
+            {call.type === 'video' ? <Video sx={{ fontSize: 13 }} /> : <Phone sx={{ fontSize: 13 }} />}
+          </Box>
         </Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="caption" color="text.secondary">Incoming {call.type === 'video' ? 'Video' : 'Voice'} Call</Typography>
-          <Typography variant="subtitle2" noWrap>{call.callerNickname}</Typography>
+          <Typography variant="caption" color="text.secondary">
+            Incoming {call.type === 'video' ? 'Video' : 'Voice'} Call
+          </Typography>
+          <Typography variant="subtitle2" noWrap>
+            {call.callerNickname}
+          </Typography>
         </Box>
-        <Tooltip title="Decline call"><IconButton aria-label="Decline call" onClick={onDecline} color="error"><PhoneOff /></IconButton></Tooltip>
-        <Tooltip title="Accept call"><IconButton aria-label="Accept call" onClick={onAccept} color="success"><Phone /></IconButton></Tooltip>
+        <Tooltip title="Decline call">
+          <IconButton aria-label="Decline call" onClick={onDecline} color="error">
+            <PhoneOff />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title="Accept call">
+          <IconButton aria-label="Accept call" onClick={onAccept} color="success">
+            <Phone />
+          </IconButton>
+        </Tooltip>
       </Paper>
     </AnimatePresence>
   );

@@ -1,55 +1,22 @@
+import ConversationList from '../components/chat/ConversationList';
+import ConversationHeader from '../components/chat/ConversationHeader';
+import MembersDrawer from '../components/chat/MembersDrawer';
 import client from '../api/client';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import {
-  Alert,
-  Badge,
-  Box,
-  Button,
-  Chip,
-  Drawer,
-  IconButton,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemText,
-  Paper,
-  Skeleton,
-  Stack,
-  Tabs,
-  Tab,
-  TextField,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import Groups from '@mui/icons-material/GroupsOutlined';
-import Shield from '@mui/icons-material/ShieldOutlined';
+import { useSearchParams } from 'react-router-dom';
+import { Box, Button, Chip, Paper, Skeleton, Stack, Typography } from '@mui/material';
+
 import Forum from '@mui/icons-material/ForumOutlined';
 import ErrorOutline from '@mui/icons-material/ErrorOutlineOutlined';
-import Add from '@mui/icons-material/Add';
-import Close from '@mui/icons-material/Close';
-import Check from '@mui/icons-material/Check';
-import Lock from '@mui/icons-material/LockOutlined';
-import VisibilityOff from '@mui/icons-material/VisibilityOffOutlined';
-import Schedule from '@mui/icons-material/Schedule';
-import ChatBubble from '@mui/icons-material/ForumOutlined';
-import ChevronLeft from '@mui/icons-material/ChevronLeft';
-import Call from '@mui/icons-material/Call';
-import Videocam from '@mui/icons-material/Videocam';
-import Search from '@mui/icons-material/Search';
-import PushPin from '@mui/icons-material/PushPinOutlined';
-import Notifications from '@mui/icons-material/NotificationsNone';
-import NotificationsOff from '@mui/icons-material/NotificationsOffOutlined';
-import LinkIcon from '@mui/icons-material/Link';
+
 import ArrowDown from '@mui/icons-material/ArrowDownward';
 import Upload from '@mui/icons-material/UploadFile';
-import Tag from '@mui/icons-material/Tag';
-import HomeIcon from '@mui/icons-material/HomeOutlined';
+
 import useAuthStore from '../store/useAuthStore';
 import useChatStore from '../store/useChatStore';
 import useDirectMessageStore from '../store/useDirectMessageStore';
 import getEcho from '../utils/echo';
-import Avatar from '../components/Avatar';
+
 import CallOverlay, { IncomingCallToast } from '../components/CallOverlay';
 import MessageBubble from '../components/chat/MessageBubble';
 import ChatInput from '../components/chat/ChatInput';
@@ -79,7 +46,12 @@ function ChatSkeleton() {
   return (
     <Stack spacing={2} sx={{ p: 2 }} aria-label="Loading messages">
       {[false, true, false, false, true].map((own, index) => (
-        <Stack key={index} direction="row" justifyContent={own ? 'flex-end' : 'flex-start'} spacing={1}>
+        <Stack
+          sx={{ justifyContent: own ? 'flex-end' : 'flex-start' }}
+          key={index}
+          direction="row"
+          spacing={1}
+        >
           {!own && <Skeleton variant="circular" width={32} height={32} />}
           <Skeleton variant="rounded" width={index % 2 === 0 ? 208 : 144} height={44} />
         </Stack>
@@ -716,88 +688,301 @@ export default function Chat() {
   );
 
   return (
-    <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: '300px minmax(0,1fr)' }, gap: 1.5 }}>
-      <Box aria-live="polite" aria-atomic="true" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{srAnnouncement}</Box>
-      <Paper component="aside" aria-label="Conversations" sx={{ display: { xs: mobileView === 'list' ? 'flex' : 'none', md: 'flex' }, flexDirection: 'column', minHeight: 0, height: '100%', overflow: 'hidden' }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 1, display: { xs: 'flex', md: 'none' } }}>
-          <Stack direction="row" spacing={1} alignItems="center"><IconButton component={Link} to="/" aria-label="Back to Feed"><HomeIcon /></IconButton><Typography variant="h6">Chats</Typography></Stack>
-          <Button startIcon={<Add />} onClick={() => setShowCreateModal(true)}>New Room</Button>
-        </Stack>
-        <Stack spacing={1} sx={{ p: 1.5, borderBottom: 1, borderColor: 'divider' }}>
-          <Stack direction="row" spacing={1}>
-            <Tabs value={activeLeftTab} onChange={(_, value) => setActiveLeftTab(value)} variant="fullWidth" aria-label="Chat list type" sx={{ flex: 1 }}>
-              <Tab value="channels" label="Rooms" />
-              <Tab value="dms" label={<Badge color="error" variant="dot" invisible={!conversations.some((conversation) => conversation.unread_count > 0)}>Direct</Badge>} />
-            </Tabs>
-            <IconButton aria-label="Create new room" onClick={() => setShowCreateModal(true)} sx={{ display: { xs: 'none', md: 'inline-flex' } }}><Add /></IconButton>
+    <Box
+      sx={{
+        flex: 1,
+        minHeight: 0,
+        display: 'grid',
+        gridTemplateRows: 'minmax(0,1fr)',
+        gridTemplateColumns: { xs: 'minmax(0,1fr)', md: '300px minmax(0,1fr)' },
+        gap: 1.5,
+      }}
+    >
+      <Box
+        aria-live="polite"
+        aria-atomic="true"
+        sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}
+      >
+        {srAnnouncement}
+      </Box>
+      <ConversationList
+        {...{
+          mobileView,
+          setShowCreateModal,
+          activeLeftTab,
+          setActiveLeftTab,
+          conversations,
+          sidebarQuery,
+          setSidebarQuery,
+          activeGroupId,
+          isDmMode,
+          handleRoomClick,
+          filteredGroups,
+          conversationsLoading,
+          filteredConversations,
+          activeChatReceiverId,
+          fetchDmMessages,
+          setMobileView,
+          resetConversationUi,
+        }}
+      />
+      <Paper
+        component="section"
+        aria-label="Active conversation"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
+        sx={{
+          display: { xs: mobileView === 'chat' ? 'flex' : 'none', md: 'flex' },
+          flexDirection: 'column',
+          minWidth: 0,
+          minHeight: 0,
+          height: '100%',
+          position: 'relative',
+          overflow: 'hidden',
+        }}
+      >
+        {isDragging && (
+          <Stack
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 5,
+              bgcolor: 'primary.main',
+              color: 'primary.contrastText',
+              alignItems: 'center',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+            }}
+          >
+            <Upload sx={{ fontSize: 40 }} />
+            <Typography sx={{ fontWeight: 700 }}>Drop file to attach</Typography>
           </Stack>
-          <TextField type="search" size="small" value={sidebarQuery} onChange={(e) => setSidebarQuery(e.target.value)} placeholder={activeLeftTab === 'channels' ? 'Filter rooms...' : 'Filter direct messages...'} inputProps={{ 'aria-label': 'Filter conversations' }} slotProps={{ input: { startAdornment: <Search sx={{ mr: 1, color: 'text.secondary' }} /> } }} />
-        </Stack>
-        <Box sx={{ flex: 1, overflowY: 'auto', minHeight: 0, p: 1 }}>
-          {activeLeftTab === 'channels' ? <List disablePadding>
-            <ListItemButton selected={activeGroupId === null && !isDmMode} onClick={() => handleRoomClick(null)} sx={{ borderRadius: 1 }}><Tag sx={{ mr: 1 }} /><ListItemText primary="Global Room" /></ListItemButton>
-            {filteredGroups.map((group) => <ListItem key={group.id} disablePadding><ListItemButton selected={activeGroupId === group.id && !isDmMode} onClick={() => handleRoomClick(group.id)} sx={{ borderRadius: 1 }}><Tag sx={{ mr: 1 }} /><ListItemText primary={group.name} />{!group.is_member && group.type !== 'public' && (group.type === 'passcode' ? <Lock fontSize="small" /> : group.request_status === 'pending' ? <Schedule fontSize="small" /> : <VisibilityOff fontSize="small" />)}<Chip size="small" label={group.members_count || 1} sx={{ ml: 1 }} /></ListItemButton></ListItem>)}
-          </List> : conversationsLoading ? <Stack spacing={1}><Skeleton height={52} /><Skeleton height={52} /><Skeleton height={52} /></Stack> : !filteredConversations.length ? <Stack spacing={1} alignItems="center" sx={{ py: 5, px: 2, textAlign: 'center' }}><ChatBubble color="action" /><Typography variant="body2" color="text.secondary">No direct messages yet. Click a member&apos;s name to start a conversation.</Typography></Stack> : <List disablePadding>
-            {filteredConversations.map((conv) => {
-              const selected = activeChatReceiverId === conv.id;
-              const last = conv.last_message;
-              const preview = last ? last.content || (last.media_type === 'image' ? 'Image attachment' : last.media_type === 'video' ? 'Video attachment' : last.media_type === 'voice' ? 'Voice message' : 'File attachment') : 'No messages yet';
-              return <ListItem key={conv.id} disablePadding><ListItemButton selected={selected} onClick={() => { fetchDmMessages(conv.id); setMobileView('chat'); resetConversationUi(); }} sx={{ borderRadius: 1, gap: 1 }}><Avatar name={conv.nickname} avatarUrl={conv.avatar_url} size="sm" status="online" /><ListItemText primary={conv.nickname} secondary={preview} primaryTypographyProps={{ noWrap: true }} secondaryTypographyProps={{ noWrap: true }} />{conv.unread_count > 0 && !selected && <Chip size="small" color="error" label={conv.unread_count > 99 ? '99+' : conv.unread_count} />}</ListItemButton></ListItem>;
-            })}
-          </List>}
-        </Box>
-      </Paper>
-      <Paper component="section" aria-label="Active conversation" onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }} onDragLeave={() => setIsDragging(false)} onDrop={handleDrop} sx={{ display: { xs: mobileView === 'chat' ? 'flex' : 'none', md: 'flex' }, flexDirection: 'column', minWidth: 0, minHeight: 0, height: '100%', position: 'relative', overflow: 'hidden' }}>
-        {isDragging && <Stack sx={{ position: 'absolute', inset: 0, zIndex: 5, bgcolor: 'primary.main', color: 'primary.contrastText', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}><Upload sx={{ fontSize: 40 }} /><Typography fontWeight={700}>Drop file to attach</Typography></Stack>}
-        <Stack component="header" direction="row" justifyContent="space-between" alignItems="center" spacing={1} sx={{ px: 1, py: 1, borderBottom: 1, borderColor: 'divider' }}>
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}><IconButton aria-label="Back to conversations" onClick={() => setMobileView('list')} sx={{ display: { xs: 'inline-flex', md: 'none' } }}><ChevronLeft /></IconButton>{isDmMode && activeDmRecipient ? <Avatar name={activeDmRecipient.nickname} avatarUrl={activeDmRecipient.avatar_url} size="md" status="online" /> : <Tag color="primary" />}<Box sx={{ minWidth: 0 }}><Typography component="h1" variant="subtitle1" noWrap>{activeRoomName}</Typography><Typography variant="caption" color="text.secondary">{isDmMode ? 'Direct message' : `${onlineUsers.length} online`}</Typography></Box></Stack>
-          <Stack direction="row" spacing={0}>
-            <Tooltip title="Search messages"><IconButton aria-label="Search messages" onClick={() => setSearchPinnedModal({ open: true, mode: 'search' })}><Search /></IconButton></Tooltip>
-            <Tooltip title="Pinned messages"><IconButton aria-label="Pinned messages" onClick={() => setSearchPinnedModal({ open: true, mode: 'pinned' })}><Badge variant="dot" color="primary" invisible={!pinnedIds.length}><PushPin /></Badge></IconButton></Tooltip>
-            {!isDmMode && <Tooltip title="Invite link"><IconButton aria-label="Copy room invite link" onClick={() => setShowInviteModal(true)}><LinkIcon /></IconButton></Tooltip>}
-            <Tooltip title={notificationsMuted ? 'Unmute message notifications' : 'Mute message notifications'}><IconButton aria-label={notificationsMuted ? 'Unmute message notifications' : 'Mute message notifications'} onClick={toggleNotificationsMuted}>{notificationsMuted ? <NotificationsOff /> : <Notifications />}</IconButton></Tooltip>
-            {isDmMode ? <><Tooltip title="Voice call"><IconButton aria-label="Start voice call" color="success" onClick={() => startCall('voice')}><Call /></IconButton></Tooltip><Tooltip title="Video call"><IconButton aria-label="Start video call" color="primary" onClick={() => startCall('video')}><Videocam /></IconButton></Tooltip></> : <Tooltip title="View online members"><IconButton aria-label="View online members" onClick={() => setShowMembersDrawer(true)}><Badge variant="dot" color="error" invisible={!pendingRequests.length}><Groups /></Badge></IconButton></Tooltip>}
-          </Stack>
-        </Stack>
-        <Box ref={scrollContainerRef} onScroll={handleScroll} role="log" aria-label="Messages" sx={{ flex: 1, overflowY: 'auto', px: { xs: 1.5, sm: 2.5 }, py: 2, minHeight: 0 }}>
-          {(isDmMode ? dmError : error) ? <Stack spacing={1} alignItems="center" justifyContent="center" sx={{ height: 1, textAlign: 'center', p: 3 }}><ErrorOutline color="error" sx={{ fontSize: 36 }} /><Typography fontWeight={600}>{isDmMode ? dmError : error}</Typography><Button onClick={() => (isDmMode ? fetchDmMessages(activeChatReceiverId) : fetchMessages())}>Try Again</Button></Stack> : (isDmMode ? dmMessagesLoading : loading) ? <ChatSkeleton /> : !visibleMessages.length ? <Stack spacing={1} alignItems="center" justifyContent="center" sx={{ height: 1, textAlign: 'center', p: 3 }}><Forum color="primary" sx={{ fontSize: 36 }} /><Typography fontWeight={700}>No messages yet</Typography><Typography variant="body2" color="text.secondary">Send a message below to start the conversation.</Typography></Stack> : <>
-            {currentMessages.length > visibleMessages.length && <Stack alignItems="center" sx={{ pb: 1 }}><Button onClick={() => setVisibleCount((prev) => Math.min(currentMessages.length, prev + VIRTUAL_WINDOW_STEP))}>Load earlier messages ({currentMessages.length - visibleMessages.length} more)</Button></Stack>}
-            {visibleMessages.map((msg, index) => {
-              const prev = index > 0 ? visibleMessages[index - 1] : null;
-              const next = index < visibleMessages.length - 1 ? visibleMessages[index + 1] : null;
-              const currentAuthorId = (msg.sender || msg.guest)?.id;
-              const prevAuthorId = prev ? (prev.sender || prev.guest)?.id : null;
-              const nextAuthorId = next ? (next.sender || next.guest)?.id : null;
-              const currentDate = getDateLabel(msg.created_at);
-              const prevDate = prev ? getDateLabel(prev.created_at) : null;
-              const showDateSeparator = currentDate && currentDate !== prevDate;
-              const withinFiveMinPrev = prev && Math.abs(new Date(msg.created_at) - new Date(prev.created_at)) < 300000;
-              const withinFiveMinNext = next && Math.abs(new Date(next.created_at) - new Date(msg.created_at)) < 300000;
-              const isFirstInGroup = showDateSeparator || !prev || prevAuthorId !== currentAuthorId || !withinFiveMinPrev;
-              const isLastInGroup = !next || getDateLabel(next.created_at) !== currentDate || nextAuthorId !== currentAuthorId || !withinFiveMinNext;
-              const isOwn = currentAuthorId === guest?.id;
-              return <React.Fragment key={msg.id}>{showDateSeparator && <Stack direction="row" justifyContent="center" sx={{ my: 2 }} role="separator"><Chip size="small" label={currentDate} /></Stack>}<MessageBubble msg={msg} isOwn={isOwn} isFirstInGroup={isFirstInGroup} isLastInGroup={isLastInGroup} isPinned={Boolean(msg.pinned_at)} highlight={highlightedMsgId === msg.id} onReply={(m) => (isDmMode ? setDmReplyingTo(m) : setReplyingTo(m))} onPin={(id) => (!isDmMode ? togglePinMessage(id) : directAction(id))} onEdit={(m) => { if (isDmMode) setDmEditingMessage(m); else setEditingMessage(m); setText(m.content || ''); }} onDelete={handleDeleteMessage} onRetry={(id) => (isDmMode ? retryDmMessage(id, guest) : retryMessage(id, guest))} onDismissFailed={(id) => (isDmMode ? dismissDmFailedMessage(id) : dismissFailedMessage(id))} onAuthorClick={(id) => openUserProfile(id)} /></React.Fragment>;
-            })}
-          </>}
+        )}
+        <ConversationHeader
+          {...{
+            setMobileView,
+            isDmMode,
+            activeDmRecipient,
+            activeRoomName,
+            onlineUsers,
+            setSearchPinnedModal,
+            pinnedIds,
+            setShowInviteModal,
+            notificationsMuted,
+            toggleNotificationsMuted,
+            startCall,
+            setShowMembersDrawer,
+            pendingRequests,
+          }}
+        />
+        <Box
+          ref={scrollContainerRef}
+          onScroll={handleScroll}
+          role="log"
+          aria-label="Messages"
+          sx={{ flex: 1, overflowY: 'auto', px: { xs: 1.5, sm: 2.5 }, py: 2, minHeight: 0 }}
+        >
+          {(isDmMode ? dmError : error) ? (
+            <Stack
+              spacing={1}
+              sx={{ alignItems: 'center', justifyContent: 'center', height: 1, textAlign: 'center', p: 3 }}
+            >
+              <ErrorOutline color="error" sx={{ fontSize: 36 }} />
+              <Typography sx={{ fontWeight: 600 }}>{isDmMode ? dmError : error}</Typography>
+              <Button onClick={() => (isDmMode ? fetchDmMessages(activeChatReceiverId) : fetchMessages())}>
+                Try Again
+              </Button>
+            </Stack>
+          ) : (isDmMode ? dmMessagesLoading : loading) ? (
+            <ChatSkeleton />
+          ) : !visibleMessages.length ? (
+            <Stack
+              spacing={1}
+              sx={{ alignItems: 'center', justifyContent: 'center', height: 1, textAlign: 'center', p: 3 }}
+            >
+              <Forum color="primary" sx={{ fontSize: 36 }} />
+              <Typography sx={{ fontWeight: 700 }}>No messages yet</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Send a message below to start the conversation.
+              </Typography>
+            </Stack>
+          ) : (
+            <>
+              {currentMessages.length > visibleMessages.length && (
+                <Stack sx={{ alignItems: 'center', pb: 1 }}>
+                  <Button
+                    onClick={() =>
+                      setVisibleCount((prev) => Math.min(currentMessages.length, prev + VIRTUAL_WINDOW_STEP))
+                    }
+                  >
+                    Load earlier messages ({currentMessages.length - visibleMessages.length} more)
+                  </Button>
+                </Stack>
+              )}
+              {visibleMessages.map((msg, index) => {
+                const prev = index > 0 ? visibleMessages[index - 1] : null;
+                const next = index < visibleMessages.length - 1 ? visibleMessages[index + 1] : null;
+                const currentAuthorId = (msg.sender || msg.guest)?.id;
+                const prevAuthorId = prev ? (prev.sender || prev.guest)?.id : null;
+                const nextAuthorId = next ? (next.sender || next.guest)?.id : null;
+                const currentDate = getDateLabel(msg.created_at);
+                const prevDate = prev ? getDateLabel(prev.created_at) : null;
+                const showDateSeparator = currentDate && currentDate !== prevDate;
+                const withinFiveMinPrev =
+                  prev && Math.abs(new Date(msg.created_at) - new Date(prev.created_at)) < 300000;
+                const withinFiveMinNext =
+                  next && Math.abs(new Date(next.created_at) - new Date(msg.created_at)) < 300000;
+                const isFirstInGroup =
+                  showDateSeparator || !prev || prevAuthorId !== currentAuthorId || !withinFiveMinPrev;
+                const isLastInGroup =
+                  !next ||
+                  getDateLabel(next.created_at) !== currentDate ||
+                  nextAuthorId !== currentAuthorId ||
+                  !withinFiveMinNext;
+                const isOwn = currentAuthorId === guest?.id;
+                return (
+                  <React.Fragment key={msg.id}>
+                    {showDateSeparator && (
+                      <Stack direction="row" sx={{ justifyContent: 'center', my: 2 }} role="separator">
+                        <Chip size="small" label={currentDate} />
+                      </Stack>
+                    )}
+                    <MessageBubble
+                      msg={msg}
+                      isOwn={isOwn}
+                      isFirstInGroup={isFirstInGroup}
+                      isLastInGroup={isLastInGroup}
+                      isPinned={Boolean(msg.pinned_at)}
+                      highlight={highlightedMsgId === msg.id}
+                      onReply={(m) => (isDmMode ? setDmReplyingTo(m) : setReplyingTo(m))}
+                      onPin={(id) => (!isDmMode ? togglePinMessage(id) : directAction(id))}
+                      onEdit={(m) => {
+                        if (isDmMode) setDmEditingMessage(m);
+                        else setEditingMessage(m);
+                        setText(m.content || '');
+                      }}
+                      onDelete={handleDeleteMessage}
+                      onRetry={(id) => (isDmMode ? retryDmMessage(id, guest) : retryMessage(id, guest))}
+                      onDismissFailed={(id) =>
+                        isDmMode ? dismissDmFailedMessage(id) : dismissFailedMessage(id)
+                      }
+                      onAuthorClick={(id) => openUserProfile(id)}
+                    />
+                  </React.Fragment>
+                );
+              })}
+            </>
+          )}
           <div ref={messagesEndRef} />
         </Box>
-        {!isNearBottom && <Button variant="contained" startIcon={<ArrowDown />} onClick={() => scrollToBottom('smooth')} sx={{ position: 'absolute', bottom: 96, right: 16, zIndex: 2, borderRadius: 5 }}>Jump to latest {unreadWhileScrolled > 0 && `(${unreadWhileScrolled})`}</Button>}
-        {!isDmMode && typingList.length > 0 && <Typography variant="caption" color="text.secondary" sx={{ px: 2, py: 0.5 }}>{typingList.join(', ')} {typingList.length === 1 ? 'is' : 'are'} typing...</Typography>}
-        <ChatInput text={text} onTextChange={handleTextChange} onSubmit={handleSend} selectedFile={selectedFile} filePreview={filePreview} fileType={fileType} onFileSelect={handleFileChange} onClearFile={clearFileSelection} uploadProgress={currentUploadProgress} isRecording={isRecording} recordingSeconds={recordingSeconds} onStartRecording={startRecording} onCancelRecording={cancelRecording} onStopRecording={stopRecording} replyingTo={currentReply} onCancelReply={() => (isDmMode ? setDmReplyingTo(null) : setReplyingTo(null))} editingMessage={currentEdit} onCancelEdit={() => { if (isDmMode) setDmEditingMessage(null); else setEditingMessage(null); setText(''); }} disabled={uploading} />
+        {!isNearBottom && (
+          <Button
+            variant="contained"
+            startIcon={<ArrowDown />}
+            onClick={() => scrollToBottom('smooth')}
+            sx={{ position: 'absolute', bottom: 96, right: 16, zIndex: 2, borderRadius: 5 }}
+          >
+            Jump to latest {unreadWhileScrolled > 0 && `(${unreadWhileScrolled})`}
+          </Button>
+        )}
+        {!isDmMode && typingList.length > 0 && (
+          <Typography variant="caption" color="text.secondary" sx={{ px: 2, py: 0.5 }}>
+            {typingList.join(', ')} {typingList.length === 1 ? 'is' : 'are'} typing...
+          </Typography>
+        )}
+        <ChatInput
+          text={text}
+          onTextChange={handleTextChange}
+          onSubmit={handleSend}
+          selectedFile={selectedFile}
+          filePreview={filePreview}
+          fileType={fileType}
+          onFileSelect={handleFileChange}
+          onClearFile={clearFileSelection}
+          uploadProgress={currentUploadProgress}
+          isRecording={isRecording}
+          recordingSeconds={recordingSeconds}
+          onStartRecording={startRecording}
+          onCancelRecording={cancelRecording}
+          onStopRecording={stopRecording}
+          replyingTo={currentReply}
+          onCancelReply={() => (isDmMode ? setDmReplyingTo(null) : setReplyingTo(null))}
+          editingMessage={currentEdit}
+          onCancelEdit={() => {
+            if (isDmMode) setDmEditingMessage(null);
+            else setEditingMessage(null);
+            setText('');
+          }}
+          disabled={uploading}
+        />
       </Paper>
-      <Drawer anchor="right" open={showMembersDrawer && !isDmMode} onClose={() => setShowMembersDrawer(false)} PaperProps={{ sx: { width: { xs: 'min(320px, 90vw)', sm: 360 }, p: 2 } }}>
-        <Stack spacing={1} sx={{ height: 1 }}><Stack direction="row" justifyContent="space-between" alignItems="center"><Typography variant="h6">Online Members ({onlineUsers.length})</Typography><IconButton aria-label="Close members drawer" onClick={() => setShowMembersDrawer(false)}><Close /></IconButton></Stack>
-          {showModerationTab && <Tabs value={activeRightTab} onChange={(_, value) => setActiveRightTab(value)} variant="fullWidth" aria-label="Room member management"><Tab value="members" label="Members" /><Tab value="requests" label={`Requests (${pendingRequests.length})`} /></Tabs>}
-          <Box sx={{ flex: 1, overflowY: 'auto' }}>{activeRightTab === 'members' ? <List>{onlineUsers.map((user) => <ListItem key={user.id} disablePadding><ListItemButton onClick={() => { setShowMembersDrawer(false); openUserProfile(user.id); }} sx={{ borderRadius: 1, gap: 1 }}><Avatar name={user.nickname} avatarUrl={user.avatar_url} size="sm" status="online" /><ListItemText primary={`${user.nickname}${user.id === guest?.id ? ' (You)' : ''}`} primaryTypographyProps={{ noWrap: true }} />{user.is_admin && <Shield color="primary" fontSize="small" />}</ListItemButton></ListItem>)}</List> : pendingRequests.length === 0 ? <Alert severity="info">No pending requests.</Alert> : <List>{pendingRequests.map((req) => <ListItem key={req.id} sx={{ display: 'block' }}><Paper sx={{ p: 1.5 }}><Stack direction="row" spacing={1} alignItems="center"><Avatar name={req.guest?.nickname} avatarUrl={req.guest?.avatar_url} size="xs" /><Typography variant="body2" fontWeight={600}>{req.guest?.nickname}</Typography></Stack><Stack direction="row" spacing={1} sx={{ mt: 1 }}><Button size="small" variant="contained" color="success" startIcon={<Check />} onClick={() => resolveRequest(activeGroupId, req.id, 'approved')}>Approve</Button><Button size="small" onClick={() => resolveRequest(activeGroupId, req.id, 'rejected')}>Decline</Button></Stack></Paper></ListItem>)}</List>}</Box>
-        </Stack>
-      </Drawer>
-      <CreateRoomModal open={showCreateModal} onClose={() => setShowCreateModal(false)} name={newGroupName} setName={setNewGroupName} visibility={newGroupVisibility} setVisibility={setNewGroupVisibility} passcode={newGroupPasscode} setPasscode={setNewGroupPasscode} onSubmit={handleCreateGroupSubmit} />
-      <InviteModal open={showInviteModal} onClose={() => setShowInviteModal(false)} roomName={activeRoomName} roomId={activeGroupId} />
-      <PasscodeModal open={showPasscodeModal} onClose={() => setShowPasscodeModal(false)} value={passcodeValue} setValue={setPasscodeValue} error={passcodeError} onSubmit={handlePasscodeSubmit} />
-      <RequestAccessModal open={showRequestConfirmModal} onClose={() => setShowRequestConfirmModal(false)} onConfirm={handleRequestConfirmSubmit} />
-      <SearchAndPinnedModal open={searchPinnedModal.open} onClose={() => setSearchPinnedModal({ ...searchPinnedModal, open: false })} mode={searchPinnedModal.mode} messages={currentMessages} pinnedIds={pinnedIds} onJumpToMessage={handleJumpToMessage} onUnpin={(id) => (!isDmMode ? togglePinMessage(id) : directAction(id))} />
+      <MembersDrawer
+        {...{
+          showMembersDrawer,
+          isDmMode,
+          setShowMembersDrawer,
+          onlineUsers,
+          showModerationTab,
+          activeRightTab,
+          setActiveRightTab,
+          pendingRequests,
+          openUserProfile,
+          guest,
+          resolveRequest,
+          activeGroupId,
+        }}
+      />
+      <CreateRoomModal
+        open={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        name={newGroupName}
+        setName={setNewGroupName}
+        visibility={newGroupVisibility}
+        setVisibility={setNewGroupVisibility}
+        passcode={newGroupPasscode}
+        setPasscode={setNewGroupPasscode}
+        onSubmit={handleCreateGroupSubmit}
+      />
+      <InviteModal
+        open={showInviteModal}
+        onClose={() => setShowInviteModal(false)}
+        roomName={activeRoomName}
+        roomId={activeGroupId}
+      />
+      <PasscodeModal
+        open={showPasscodeModal}
+        onClose={() => setShowPasscodeModal(false)}
+        value={passcodeValue}
+        setValue={setPasscodeValue}
+        error={passcodeError}
+        onSubmit={handlePasscodeSubmit}
+      />
+      <RequestAccessModal
+        open={showRequestConfirmModal}
+        onClose={() => setShowRequestConfirmModal(false)}
+        onConfirm={handleRequestConfirmSubmit}
+      />
+      <SearchAndPinnedModal
+        open={searchPinnedModal.open}
+        onClose={() => setSearchPinnedModal({ ...searchPinnedModal, open: false })}
+        mode={searchPinnedModal.mode}
+        messages={currentMessages}
+        pinnedIds={pinnedIds}
+        onJumpToMessage={handleJumpToMessage}
+        onUnpin={(id) => (!isDmMode ? togglePinMessage(id) : directAction(id))}
+      />
       <CallOverlay callState={callState} guest={guest} token={token} onEnd={handleCallEnd} />
-      {incomingCall && <IncomingCallToast call={incomingCall} onAccept={acceptIncomingCall} onDecline={declineIncomingCall} />}
+      {incomingCall && (
+        <IncomingCallToast
+          call={incomingCall}
+          onAccept={acceptIncomingCall}
+          onDecline={declineIncomingCall}
+        />
+      )}
     </Box>
   );
 }
