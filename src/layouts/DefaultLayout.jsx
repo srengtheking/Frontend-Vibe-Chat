@@ -24,6 +24,7 @@ import Sidebar from '../components/Sidebar';
 
 import useAuthStore from '../store/useAuthStore';
 import inbox from '../store/inbox';
+import CallHost from '../components/CallOverlay';
 import Push from '../components/Push';
 import getEcho from '../utils/echo';
 
@@ -184,6 +185,7 @@ export default function DefaultLayout() {
           component="main"
           sx={{ minWidth: 0, minHeight: 0, ...(isChatRoute && { display: 'flex', flexDirection: 'column' }) }}
         >
+          <CallHost key={guest?.id} />
           <Push prompt />
           <Outlet />
         </Box>

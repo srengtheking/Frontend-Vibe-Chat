@@ -78,7 +78,87 @@ export default function useRealtime(id, token) {
     }
     const personal = 'user.' + id,
       direct = 'direct-chat.' + id;
-    const refresh = () => inbox.getState().load();
+    let cursor = null;
+    let syncing = false,
+      latestDm,
+      initialized = false;
+    const refresh = async () => {
+      const before = inbox.getState().items[0]?.id;
+      const loaded = await inbox.getState().load();
+      if (!active || !loaded) return;
+      const ready = initialized;
+      initialized = true;
+      if (document.hidden) return;
+      const notice = loaded[0];
+      if (notice && !notice.read_at && notice.id !== before && ready) {
+        window.dispatchEvent(
+          new CustomEvent('app-toast', { detail: { title: notice.data.title, message: notice.data.body } }),
+        );
+      }
+    };
+    async function catchUp() {
+      if (!active || syncing || document.hidden || !navigator.onLine) return;
+      syncing = true;
+      try {
+        const { data } = await client.get('/notifications/unread-count', {
+          params: { sync: 1 },
+          timeout: 10000,
+        });
+        if (!active) return;
+        if (data.count !== inbox.getState().count) refresh();
+        const directStore = dm.getState();
+        if (data.latest_dm !== latestDm && window.location.pathname === '/chat')
+          directStore.fetchConversations();
+        latestDm = data.latest_dm;
+        if (window.location.pathname !== '/chat') return;
+        const receiver = directStore.activeChatReceiverId;
+        const room = chat.getState().activeGroupId;
+        const current = receiver ? directStore : chat.getState();
+        if (current.loading || current.messagesLoading) return;
+        const key = receiver ? 'dm' + receiver : 'room' + room;
+        const last =
+          cursor?.key === key
+            ? cursor.value
+            : current.messages.reduce(
+                (max, m) =>
+                  Number.isSafeInteger(m.id) && m.status !== 'sending' && m.status !== 'failed'
+                    ? Math.max(max, m.id)
+                    : max,
+                0,
+              );
+        const res = await client.get(receiver ? '/direct-messages/' + receiver : '/messages', {
+          params: { after_id: last, group_chat_id: room || undefined },
+          timeout: 12000,
+        });
+        if (
+          !active ||
+          receiver !== dm.getState().activeChatReceiverId ||
+          room !== chat.getState().activeGroupId
+        )
+          return;
+        cursor = { key, value: res.data.data.at(-1)?.id ?? last };
+        const store = receiver ? dm : chat;
+        const known = new Set(store.getState().messages.map((m) => m.id));
+        for (const message of res.data.data) {
+          if (known.has(message.id)) continue;
+          if (receiver) directStore.addIncomingMessage(message, false);
+          else chat.getState().addMessage(message);
+        }
+      } catch {
+        // Preserve local drafts and retry on the next visible sync.
+      } finally {
+        syncing = false;
+      }
+    }
+    const resume = () => {
+      if (!document.hidden) {
+        refresh();
+        catchUp();
+      }
+    };
+    const timer = setInterval(catchUp, 10000);
+    window.addEventListener('online', resume);
+    document.addEventListener('visibilitychange', resume);
     const connection = echo.connector.pusher.connection;
     const connectionState = ({ current }) => {
       const offline = ['failed', 'unavailable', 'disconnected'].includes(current);
@@ -87,9 +167,10 @@ export default function useRealtime(id, token) {
     };
     connection.bind('state_change', connectionState);
     refresh();
-    echo.connector.pusher.connection.bind('connected', refresh);
+    echo.connector.pusher.connection.bind('connected', resume);
     echo
       .private(personal)
+      .listen('CallSignal', (e) => window.dispatchEvent(new CustomEvent('call-signal', { detail: e })))
       .listen('NotificationCreated', (e) => {
         if (once(e)) refresh();
       })
@@ -99,12 +180,9 @@ export default function useRealtime(id, token) {
         if ([e.sender, e.receiver].includes(s.activeChatReceiverId)) s.fetchMessages(s.activeChatReceiverId);
         s.fetchConversations();
       });
-    echo
-      .private(direct)
-      .listen('DirectMessageSent', (data) => dm.getState().addIncomingMessage(data))
-      .listenForWhisper('incoming-call', (data) => {
-        if (data.callerId !== id) window.dispatchEvent(new CustomEvent('incoming-call', { detail: data }));
-      });
+    echo.private(direct).listen('DirectMessageSent', (data) => {
+      if (active) dm.getState().addIncomingMessage(data);
+    });
     echo
       .join('online')
       .here((online) => posts.setState({ online }))
@@ -118,7 +196,10 @@ export default function useRealtime(id, token) {
     return () => {
       active = false;
       connection.unbind('state_change', connectionState);
-      echo.connector.pusher.connection.unbind('connected', refresh);
+      echo.connector.pusher.connection.unbind('connected', resume);
+      clearInterval(timer);
+      window.removeEventListener('online', resume);
+      document.removeEventListener('visibilitychange', resume);
       inbox.getState().reset();
       for (const name of ['feed', 'online', personal, direct]) echo.leave(name);
       posts.setState({

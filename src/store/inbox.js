@@ -25,6 +25,7 @@ const inbox = create((set, get) => ({
         error: false,
         busy: false,
       });
+      return data.data;
     } catch {
       if (key === generation) set({ error: true, busy: false });
     }

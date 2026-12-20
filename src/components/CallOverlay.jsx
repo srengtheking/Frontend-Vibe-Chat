@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Box, IconButton, Paper, Stack, Tooltip, Typography } from '@mui/material';
+import { Button, Box, IconButton, Paper, Stack, Tooltip, Typography } from '@mui/material';
 import Phone from '@mui/icons-material/Call';
 import PhoneOff from '@mui/icons-material/CallEnd';
 import Video from '@mui/icons-material/Videocam';
@@ -8,244 +8,187 @@ import VideoOff from '@mui/icons-material/VideocamOff';
 import Mic from '@mui/icons-material/Mic';
 import MicOff from '@mui/icons-material/MicOff';
 import Avatar from './Avatar';
-import getEcho from '../utils/echo';
+import client from '../api/client';
 
-/**
- * CallOverlay — WebRTC peer-to-peer voice/video call using Laravel Echo for signaling.
- *
- * Props:
- *  - callState: { active, type, receiverId, receiverNickname, receiverAvatar, isIncoming, callerId, callerNickname, callerAvatar }
- *  - guest: current logged-in guest object
- *  - token: auth token
- *  - onEnd: () => void — called to reset callState in parent
- */
+function notify(message) {
+  window.dispatchEvent(new CustomEvent('app-toast', { detail: { type: 'error', message } }));
+}
+function signal(call, kind, sdp) {
+  return client.post(
+    '/calls/' + (call.callerId ?? call.receiverId),
+    { id: call.id, type: call.type, kind, sdp },
+    { timeout: 12000 },
+  );
+}
+function hangup(call) {
+  signal(call, 'end').catch(() => {});
+}
 
-// STUN config — defined at module level to avoid re-creation
-const ICE_CONFIG = {
-  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }],
-};
+export default function CallHost() {
+  const [call, setCall] = useState(null);
+  const finish = useCallback(() => setCall(null), []);
+  useEffect(() => {
+    function start({ detail }) {
+      setCall((current) => current ?? { ...detail, active: true });
+    }
+    function receive({ detail: d }) {
+      if (d.kind === 'offer') {
+        if (call) {
+          if (call.id !== d.id) hangup({ id: d.id, type: d.type, callerId: d.from });
+          return;
+        }
+        setCall({
+          isIncoming: true,
+          callerId: d.from,
+          callerNickname: d.nickname,
+          callerAvatar: d.avatar,
+          id: d.id,
+          type: d.type,
+          sdp: d.sdp,
+        });
+      } else if (d.kind === 'end' && call?.id === d.id && d.from === (call.callerId ?? call.receiverId))
+        finish();
+    }
+    window.addEventListener('start-call', start);
+    window.addEventListener('call-signal', receive);
+    const timeout =
+      call && !call.active
+        ? setTimeout(() => {
+            hangup(call);
+            finish();
+          }, 45000)
+        : null;
+    return () => {
+      clearTimeout(timeout);
+      window.removeEventListener('start-call', start);
+      window.removeEventListener('call-signal', receive);
+    };
+  }, [call, finish]);
+  if (!call) return null;
+  if (!call.active)
+    return (
+      <IncomingCallToast
+        call={call}
+        onAccept={() => setCall({ ...call, active: true })}
+        onDecline={() => {
+          hangup(call);
+          finish();
+        }}
+      />
+    );
+  return <CallOverlay key={call.id} callState={call} onEnd={finish} />;
+}
 
-export default function CallOverlay({ callState, guest, token, onEnd }) {
+// Send one complete description so candidates cannot arrive before the peer accepts.
+async function describe(pc) {
+  await pc.setLocalDescription();
+  if (pc.iceGatheringState !== 'complete')
+    await new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timeout);
+        pc.onicegatheringstatechange = null;
+        resolve();
+      };
+      const timeout = setTimeout(done, 5000);
+      pc.onicegatheringstatechange = () => {
+        if (pc.iceGatheringState === 'complete') done();
+      };
+    });
+  return pc.localDescription?.sdp;
+}
+
+function CallOverlay({ callState, onEnd }) {
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
-  const [callStatus, setCallStatus] = useState('connecting'); // connecting | ringing | active | ended
-
-  const localVideoRef = useRef(null);
-  const remoteVideoRef = useRef(null);
-  const pcRef = useRef(null);
-  const localStreamRef = useRef(null);
-  const channelRef = useRef(null);
-
-  // Determine the signal channel name — always use sorted IDs so both ends share the same channel
-  const getChannelName = useCallback(() => {
-    if (!callState || !guest) return null;
-    const otherId = callState.isIncoming ? callState.callerId : callState.receiverId;
-    const [a, b] = [guest.id, otherId].sort((x, y) => x - y);
-    return `call-signal.${a}.${b}`;
-  }, [callState, guest]);
-
-  // ── Setup peer connection ───────────────────────────────
-  const setupPeerConnection = useCallback(
-    (echo, channelName) => {
-      const pc = new RTCPeerConnection(ICE_CONFIG);
-      pcRef.current = pc;
-
-      // Send ICE candidates to the other peer via Echo signal channel
-      pc.onicecandidate = ({ candidate }) => {
-        if (candidate) {
-          echo.private(channelName).whisper('ice-candidate', {
-            candidate,
-            from: guest.id,
-          });
-        }
-      };
-
-      // When remote track arrives, pipe to remote video element
-      pc.ontrack = (event) => {
-        if (remoteVideoRef.current) {
-          remoteVideoRef.current.srcObject = event.streams[0];
-        }
-        setCallStatus('active');
-      };
-
-      return pc;
-    },
-    [guest],
-  );
-
-  // ── Get local media ─────────────────────────────────────
-  const getLocalMedia = useCallback(
-    async (type) => {
-      try {
-        const constraints = {
-          audio: true,
-          video: type === 'video' ? { facingMode: 'user', width: 640, height: 480 } : false,
-        };
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
-        localStreamRef.current = stream;
-
-        if (localVideoRef.current && type === 'video') {
-          localVideoRef.current.srcObject = stream;
-        }
-        return stream;
-      } catch (err) {
-        console.error('Media access error:', err);
-        window.dispatchEvent(
-          new CustomEvent('app-toast', {
-            detail: { type: 'error', message: 'Camera/microphone access is required for calls.' },
-          }),
-        );
-        onEnd();
-        return null;
-      }
-    },
-    [onEnd],
-  );
-
-  // ── Initiate call (caller side) ─────────────────────────
-  const initiateCall = useCallback(
-    async (echo, channelName) => {
-      const stream = await getLocalMedia(callState.type);
-      if (!stream) return;
-
-      const pc = setupPeerConnection(echo, channelName);
-      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
-
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-
-      setCallStatus('ringing');
-
-      // Signal the offer
-      echo.private(channelName).whisper('call-offer', {
-        offer,
-        from: guest.id,
-        fromNickname: guest.nickname,
-        fromAvatar: guest.avatar_url,
-        type: callState.type,
-      });
-    },
-    [callState, guest, getLocalMedia, setupPeerConnection],
-  );
-
-  // ── Accept call (callee side) ───────────────────────────
-  const acceptCall = useCallback(
-    async (echo, channelName, offer) => {
-      const stream = await getLocalMedia(callState.type);
-      if (!stream) return;
-
-      const pc = setupPeerConnection(echo, channelName);
-      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
-
-      await pc.setRemoteDescription(new RTCSessionDescription(offer));
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-
-      setCallStatus('active');
-
-      echo.private(channelName).whisper('call-answer', {
-        answer,
-        from: guest.id,
-      });
-    },
-    [callState, guest, getLocalMedia, setupPeerConnection],
-  );
-
-  // ── Handle incoming signals ─────────────────────────────
-  const endCall = useCallback(
-    (notify = true) => {
-      if (notify && channelRef.current && token) {
-        const echo = getEcho(token);
-        if (echo) {
-          echo.private(channelRef.current).whisper('call-end', { from: guest?.id });
-        }
-      }
-
-      if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach((t) => t.stop());
-        localStreamRef.current = null;
-      }
-      if (pcRef.current) {
-        pcRef.current.close();
-        pcRef.current = null;
-      }
-      if (localVideoRef.current) localVideoRef.current.srcObject = null;
-      if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
-
-      setCallStatus('ended');
-      setTimeout(onEnd, 400);
-    },
-    [guest?.id, token, onEnd],
-  );
-
-  // ── Toggle mute ─────────────────────────────────────────
+  const [callStatus, setCallStatus] = useState('connecting');
+  const [blocked, setBlocked] = useState(false);
+  const localVideoRef = useRef(null),
+    remoteVideoRef = useRef(null),
+    localStreamRef = useRef(null);
+  function endCall() {
+    hangup(callState);
+    onEnd();
+  }
   useEffect(() => {
-    if (!callState?.active || !token || !guest) return;
-
-    const echo = getEcho(token);
-    if (!echo) return;
-
-    const channelName = getChannelName();
-    if (!channelName) return;
-
-    const channel = echo.private(channelName);
-    channelRef.current = channelName;
-
-    let pendingOffer = null;
-
-    channel.listenForWhisper('call-offer', async (data) => {
-      if (data.from === guest.id) return; // ignore own signal
-      if (callState.isIncoming) {
-        pendingOffer = data.offer;
-      }
-    });
-
-    channel.listenForWhisper('call-answer', async (data) => {
-      if (data.from === guest.id) return;
-      if (pcRef.current) {
-        await pcRef.current.setRemoteDescription(new RTCSessionDescription(data.answer));
-        setCallStatus('active');
-      }
-    });
-
-    channel.listenForWhisper('ice-candidate', async (data) => {
-      if (data.from === guest.id) return;
+    let disposed = false,
+      pc,
+      stream;
+    function fail(message) {
+      if (disposed) return;
+      notify(message);
+      hangup(callState);
+      onEnd();
+    }
+    const timeout = setTimeout(() => fail('Call timed out. Check that both people are online.'), 60000);
+    async function answer({ detail: d }) {
+      if (
+        !pc ||
+        d.kind !== 'answer' ||
+        d.id !== callState.id ||
+        d.from !== callState.receiverId ||
+        pc.signalingState !== 'have-local-offer'
+      )
+        return;
       try {
-        if (pcRef.current) {
-          await pcRef.current.addIceCandidate(new RTCIceCandidate(data.candidate));
-        }
+        await pc.setRemoteDescription({ type: 'answer', sdp: d.sdp.trim() + '\r\n' });
       } catch {
-        /* Ignore late ICE */
+        fail('Could not connect to the other caller.');
       }
-    });
-
-    channel.listenForWhisper('call-end', () => {
-      setCallStatus('ended');
-      endCall(false);
-    });
-
-    let timer;
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (cancelled) return;
-      if (!callState.isIncoming) {
-        initiateCall(echo, channelName);
-      } else if (callState.autoAccept) {
-        setCallStatus('connecting');
-        // Wait briefly for offer whisper to arrive
-        timer = setTimeout(async () => {
-          if (pendingOffer) await acceptCall(echo, channelName, pendingOffer);
-        }, 1200);
+    }
+    window.addEventListener('call-signal', answer);
+    async function connect() {
+      if (disposed) return;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: callState.type === 'video' });
+      if (disposed) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
       }
-    });
+      localStreamRef.current = stream;
+      if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+      const { data: iceServers } = await client.get('/calls/ice', { timeout: 10000 });
+      if (disposed) return;
+      pc = new RTCPeerConnection({ iceServers });
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'connected') {
+          clearTimeout(timeout);
+          setCallStatus('active');
+        }
+        if (pc.connectionState === 'failed') fail('The call could not connect across these networks.');
+      };
+      pc.ontrack = ({ streams }) => {
+        const el = remoteVideoRef.current;
+        if (!el || !streams[0] || el.srcObject === streams[0]) return;
+        el.srcObject = streams[0];
+        el.play().catch(() => {
+          if (!disposed) setBlocked(true);
+        });
+      };
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      if (callState.isIncoming)
+        await pc.setRemoteDescription({ type: 'offer', sdp: callState.sdp.trim() + '\r\n' });
+      const sdp = await describe(pc);
+      if (disposed) return;
+      if (!callState.isIncoming) setCallStatus('ringing');
+      await signal(callState, callState.isIncoming ? 'answer' : 'offer', sdp);
+    }
+    Promise.resolve()
+      .then(connect)
+      .catch(() =>
+        fail(
+          stream
+            ? 'Could not send the call. Check the realtime connection.'
+            : 'Allow microphone and camera access for this call.',
+        ),
+      );
     return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      echo.leave(channelName);
+      disposed = true;
+      clearTimeout(timeout);
+      window.removeEventListener('call-signal', answer);
+      pc?.close();
+      stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [callState, token, guest, getChannelName, initiateCall, acceptCall, endCall]);
+  }, [callState, onEnd]);
 
-  // ── End call cleanup ────────────────────────────────────
   const toggleMute = () => {
     if (!localStreamRef.current) return;
     localStreamRef.current.getAudioTracks().forEach((t) => {
@@ -288,6 +231,21 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
           overflow: 'hidden',
         }}
       >
+        {!isVideo && <audio ref={remoteVideoRef} autoPlay />}
+        {blocked && (
+          <Button
+            variant="contained"
+            sx={{ position: 'absolute', top: 16, zIndex: 4 }}
+            onClick={() =>
+              remoteVideoRef.current
+                .play()
+                .then(() => setBlocked(false))
+                .catch(() => notify('Playback blocked. Allow audio in browser settings.'))
+            }
+          >
+            Play call audio
+          </Button>
+        )}
         {isVideo && (
           <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
             <Box
@@ -472,7 +430,7 @@ export default function CallOverlay({ callState, guest, token, onEnd }) {
 
 /**
  * IncomingCallToast — small non-intrusive toast shown when receiving a call request.
- * The caller sends a whisper to the callee's notification channel.
+
  */
 export function IncomingCallToast({ call, onAccept, onDecline }) {
   if (!call) return null;
@@ -487,8 +445,8 @@ export function IncomingCallToast({ call, onAccept, onDecline }) {
         sx={{
           position: 'fixed',
           top: 16,
-          left: '50%',
-          transform: 'translateX(-50%)',
+          insetInline: 0,
+          mx: 'auto',
           zIndex: 1300,
           width: 'min(90vw, 400px)',
           p: 1.5,

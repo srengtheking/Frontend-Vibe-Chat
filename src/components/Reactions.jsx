@@ -48,15 +48,37 @@ export default function Reactions({ post }) {
     if (busy) return;
     lock(true);
     set(false);
+    const reaction = name === post.reaction ? null : name;
+    const path = '/posts/' + post.id;
     try {
-      const res = await client.post('/posts/' + post.id + '/like', {
-        reaction: name === post.reaction ? null : name,
-      });
-      usePostStore.getState().syncPost(res.data.data);
-    } catch {
-      window.dispatchEvent(
-        new CustomEvent('app-toast', { detail: { type: 'error', message: 'Could not update reaction' } }),
-      );
+      let updated;
+      try {
+        const res = await client.post(path + '/like', { reaction });
+        updated = res.data?.data;
+      } catch (error) {
+        if (error.response && error.response.status < 500) throw error;
+      }
+      // A lost response or server error can follow a committed write. Never replay the toggle.
+      if (updated?.id !== post.id || updated.reaction !== reaction) {
+        updated = (await client.get(path)).data?.data;
+      }
+      if (updated?.id !== post.id) throw new Error('Invalid post response');
+      usePostStore.getState().syncPost(updated);
+      if (updated.reaction !== reaction) throw new Error('Reaction not saved');
+    } catch (error) {
+      const status = error.response?.status;
+      const message =
+        {
+          401: 'Your session expired. Sign in again to react.',
+          403: 'You cannot react to this post.',
+          404: 'This post is no longer available.',
+          422: 'This reaction was rejected. Try another reaction.',
+          429: 'Too many reactions. Wait a minute and try again.',
+        }[status] ||
+        (error.request && !status
+          ? 'Could not confirm your reaction. Check your connection.'
+          : 'Could not confirm your reaction. Refresh and try again.');
+      window.dispatchEvent(new CustomEvent('app-toast', { detail: { type: 'error', message } }));
     } finally {
       lock(false);
     }

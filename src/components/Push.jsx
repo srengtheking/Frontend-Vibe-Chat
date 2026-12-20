@@ -4,7 +4,7 @@ import client from '../api/client';
 import useAuthStore from '../store/useAuthStore';
 
 const supported = 'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator;
-const key = import.meta.env.VITE_VAPID_PUBLIC_KEY;
+const configuredKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
 
 export default function Push({ prompt = false }) {
   const user = useAuthStore((s) => s.guest?.id);
@@ -15,13 +15,22 @@ export default function Push({ prompt = false }) {
   useEffect(() => {
     if (!prompt || !user || !supported) return;
     function offer() {
-      if (!localStorage.getItem(hide) && Notification.permission === 'default') set(true);
+      if (
+        !localStorage.getItem(hide) &&
+        Notification.permission !== 'denied' &&
+        !localStorage.getItem('push-' + user)
+      )
+        set(true);
     }
     function visible() {
       const endpoint = localStorage.getItem('push-' + user);
       if (endpoint)
         client
-          .patch('/push/visibility', { endpoint, visible: !document.hidden }, { keepalive: true })
+          .patch(
+            '/push/visibility',
+            { endpoint, visible: !document.hidden },
+            { adapter: 'fetch', fetchOptions: { keepalive: true } },
+          )
           .catch(() => {});
     }
     visible();
@@ -61,7 +70,7 @@ export default function Push({ prompt = false }) {
   async function enable() {
     if (!supported)
       return say('Push is unavailable in this browser. On iOS, install VibeChat on your Home Screen.');
-    if (!key) return say('Push is not configured on this site.');
+
     try {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted')
@@ -70,12 +79,29 @@ export default function Push({ prompt = false }) {
             ? 'Allow notifications in browser settings to enable push.'
             : 'Permission was not granted.',
         );
+      const key = await client
+        .get('/push/key')
+        .then((r) => r.data.key)
+        .catch(() => configuredKey);
+      if (!key) return say('Push is not configured on this site.');
       const reg = await navigator.serviceWorker.getRegistration();
-      if (!reg) throw Error();
-      const sub =
-        (await reg.pushManager.getSubscription()) ||
-        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
-      await client.post('/push/subscribe', { ...sub.toJSON(), visible: true });
+      if (!reg) return say('The notification service is not installed. Reload and try again.');
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      const bytes = Uint8Array.from(atob(key.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
+        c.charCodeAt(0),
+      );
+      const existing = sub?.options?.applicationServerKey;
+      if (
+        existing &&
+        (existing.byteLength !== bytes.length || new Uint8Array(existing).some((v, i) => v !== bytes[i]))
+      ) {
+        await client.delete('/push/unsubscribe', { data: { endpoint: sub.endpoint } });
+        await sub.unsubscribe();
+        sub = null;
+      }
+      sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+      await client.post('/push/subscribe', { ...sub.toJSON(), visible: !document.hidden });
       localStorage.setItem('push-' + user, sub.endpoint);
       say('Push enabled');
       if (prompt) dismiss();

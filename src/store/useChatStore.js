@@ -169,7 +169,13 @@ const useChatStore = create((set, get) => ({
           },
         }));
 
-      set({ messages: [...serverMsgs, ...roomQueued], loading: false });
+      if (get().activeGroupId !== activeGroupId) return;
+      const ids = new Set(serverMsgs.map((m) => m.id));
+      const newest = Math.max(0, ...ids);
+      const arrived = get().messages.filter(
+        (m) => m.status === 'delivered' && m.id > newest && !ids.has(m.id),
+      );
+      set({ messages: [...serverMsgs, ...arrived, ...roomQueued], loading: false });
     } catch {
       set({ error: 'Failed to load chat history.', loading: false });
     }
@@ -252,6 +258,7 @@ const useChatStore = create((set, get) => ({
       };
 
       set((state) => {
+        if (state.activeGroupId !== activeGroupId) return { uploadProgress: null };
         const withoutTemp = state.messages.filter((m) => m.client_id !== clientId && m.id !== clientId);
         const alreadyExists = withoutTemp.some((m) => m.id === serverMsg.id);
         return {

@@ -27,7 +27,9 @@ const useDirectMessageStore = create((set, get) => ({
   },
 
   fetchMessages: async (receiverId) => {
+    const previous = new Set(get().messages.map((m) => m.id));
     set({
+      messages: get().activeChatReceiverId === receiverId ? get().messages : [],
       messagesLoading: true,
       dmError: null,
       activeChatReceiverId: receiverId,
@@ -40,12 +42,27 @@ const useDirectMessageStore = create((set, get) => ({
         ...m,
         status: m.status || 'read',
       }));
-      set({ messages: msgs, messagesLoading: false });
+      if (get().activeChatReceiverId !== receiverId) return;
+      const ids = new Set(msgs.map((m) => m.id));
+      set((state) => ({
+        messages: [
+          ...msgs,
+          ...state.messages.filter(
+            (m) =>
+              !ids.has(m.id) &&
+              (m.status === 'sending' ||
+                m.status === 'failed' ||
+                (!previous.has(m.id) && m.id > (msgs.at(-1)?.id ?? 0))),
+          ),
+        ],
+        messagesLoading: false,
+      }));
 
       set((state) => ({
         conversations: state.conversations.map((c) => (c.id === receiverId ? { ...c, unread_count: 0 } : c)),
       }));
     } catch (err) {
+      if (get().activeChatReceiverId !== receiverId) return;
       console.error('Failed to fetch DM messages', err);
       set({ dmError: 'Failed to load chat history.', messagesLoading: false });
     }
@@ -97,6 +114,7 @@ const useDirectMessageStore = create((set, get) => ({
       };
 
       set((state) => {
+        if (state.activeChatReceiverId !== activeChatReceiverId) return { uploadProgress: null };
         const withoutTemp = state.messages.filter((m) => m.id !== tempId);
         const alreadyExists = withoutTemp.some((m) => m.id === serverMsg.id);
         return {
@@ -154,7 +172,7 @@ const useDirectMessageStore = create((set, get) => ({
     }));
   },
 
-  addIncomingMessage: (message) => {
+  addIncomingMessage: (message, refresh = true) => {
     const { activeChatReceiverId } = get();
     const messageSenderId = parseInt(message.sender_id, 10);
     const messageReceiverId = parseInt(message.receiver_id, 10);
@@ -169,7 +187,7 @@ const useDirectMessageStore = create((set, get) => ({
       });
     }
 
-    get().fetchConversations();
+    if (refresh) get().fetchConversations();
   },
 
   setActiveChatReceiverId: (id) => {

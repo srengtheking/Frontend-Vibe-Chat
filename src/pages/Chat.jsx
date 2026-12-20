@@ -17,7 +17,6 @@ import useChatStore from '../store/useChatStore';
 import useDirectMessageStore from '../store/useDirectMessageStore';
 import getEcho from '../utils/echo';
 
-import CallOverlay, { IncomingCallToast } from '../components/CallOverlay';
 import MessageBubble from '../components/chat/MessageBubble';
 import ChatInput from '../components/chat/ChatInput';
 import {
@@ -141,7 +140,7 @@ export default function Chat() {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const mediaRecorderRef = useRef(null);
-  const audioChunksRef = useRef([]);
+  const recordingSession = useRef(0);
   const recordingTimerRef = useRef(null);
 
   // Scroll, virtualization & jump-to-latest state
@@ -167,10 +166,6 @@ export default function Chat() {
   const [pendingRequestGroupId, setPendingRequestGroupId] = useState(null);
   const [searchPinnedModal, setSearchPinnedModal] = useState({ open: false, mode: 'search' });
 
-  // Call states
-  const [callState, setCallState] = useState(null);
-  const [incomingCall, setIncomingCall] = useState(null);
-
   const isDmMode = Boolean(activeChatReceiverId);
   const currentMessages = isDmMode ? dmMessages : messages;
   const currentReply = isDmMode ? dmReplyingTo : replyingTo;
@@ -195,7 +190,9 @@ export default function Chat() {
   useEffect(() => {
     const dm = Number(searchParams.get('dm'));
     if (dm) {
-      fetchDmMessages(dm);
+      fetchDmMessages(dm).then(() => {
+        if (useDirectMessageStore.getState().activeChatReceiverId === dm) setMobileView('chat');
+      });
       searchParams.delete('dm');
       setSearchParams(searchParams, { replace: true });
       return;
@@ -316,11 +313,6 @@ export default function Chat() {
     return () => window.removeEventListener('online', handleOnline);
   }, [flushOfflineQueue, guest]);
 
-  useEffect(() => {
-    const call = (e) => setIncomingCall(e.detail);
-    window.addEventListener('incoming-call', call);
-    return () => window.removeEventListener('incoming-call', call);
-  }, []);
   async function directAction(id, method = 'post', content) {
     try {
       await client({ method, url: '/direct-messages/' + id + '/action', data: { content } });
@@ -333,57 +325,20 @@ export default function Chat() {
       return false;
     }
   }
-  // Call handlers
-  const startCall = useCallback(
-    (type) => {
-      if (!activeChatReceiverId) return;
-      const echo = getEcho(token);
-      if (!echo) return;
-      const recipient = conversations.find((c) => c.id === activeChatReceiverId);
-
-      echo.private(`direct-chat.${activeChatReceiverId}`).whisper('incoming-call', {
-        callerId: guest.id,
-        callerNickname: guest.nickname,
-        callerAvatar: guest.avatar_url,
-        type,
-      });
-
-      setCallState({
-        active: true,
-        type,
-        isIncoming: false,
-        receiverId: activeChatReceiverId,
-        receiverNickname: recipient?.nickname || 'User',
-        receiverAvatar: recipient?.avatar_url,
-      });
-    },
-    [activeChatReceiverId, token, guest, conversations],
-  );
-
-  const acceptIncomingCall = useCallback(() => {
-    if (!incomingCall) return;
-    setCallState({
-      active: true,
-      type: incomingCall.type,
-      isIncoming: true,
-      callerId: incomingCall.callerId,
-      callerNickname: incomingCall.callerNickname,
-      callerAvatar: incomingCall.callerAvatar,
-    });
-    setIncomingCall(null);
-  }, [incomingCall]);
-
-  const declineIncomingCall = useCallback(() => {
-    if (!incomingCall) return;
-    const echo = getEcho(token);
-    if (echo) {
-      const [a, b] = [guest.id, incomingCall.callerId].sort((x, y) => x - y);
-      echo.private(`call-signal.${a}.${b}`).whisper('call-end', {});
-    }
-    setIncomingCall(null);
-  }, [incomingCall, token, guest]);
-
-  const handleCallEnd = useCallback(() => setCallState(null), []);
+  function startCall(type) {
+    if (!activeChatReceiverId) return;
+    window.dispatchEvent(
+      new CustomEvent('start-call', {
+        detail: {
+          id: crypto.randomUUID(),
+          type,
+          receiverId: activeChatReceiverId,
+          receiverNickname: activeDmRecipient?.nickname || 'User',
+          receiverAvatar: activeDmRecipient?.avatar_url,
+        },
+      }),
+    );
+  }
 
   // Typing whisper
   const sendTypingStatus = (typing) => {
@@ -457,62 +412,114 @@ export default function Chat() {
     if (file) processSelectedFile(file);
   };
 
-  // Voice recording
-  const startRecording = async () => {
+  useEffect(() => {
+    function discard() {
+      recordingSession.current++;
+      clearInterval(recordingTimerRef.current);
+      const recorder = mediaRecorderRef.current;
+      if (recorder) {
+        recorder.onstop = null;
+        if (recorder.state !== 'inactive') recorder.stop();
+        recorder.stream.getTracks().forEach((t) => t.stop());
+        mediaRecorderRef.current = null;
+      }
+    }
+    const reset = () => {
+      discard();
+      setIsRecording(false);
+    };
+    window.addEventListener('pagehide', reset);
+    Promise.resolve().then(() => setIsRecording(false));
+    return () => {
+      window.removeEventListener('pagehide', reset);
+      discard();
+    };
+  }, [activeGroupId, activeChatReceiverId]);
+
+  async function startRecording() {
+    if (mediaRecorderRef.current || uploading) return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      notifyToast('Recording unavailable', 'Use HTTPS and a browser that supports voice recording.', 'error');
+      return;
+    }
+    const session = ++recordingSession.current;
+    let stream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
-      mediaRecorderRef.current = mediaRecorder;
-      audioChunksRef.current = [];
-
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) audioChunksRef.current.push(event.data);
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (recordingSession.current !== session) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const mimeType = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus'].find((t) =>
+        MediaRecorder.isTypeSupported(t),
+      );
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const chunks = [];
+      mediaRecorderRef.current = recorder;
+      recorder.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
       };
-
-      mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        const audioFile = new File([audioBlob], `voice_${Date.now()}.webm`, { type: 'audio/webm' });
-        stream.getTracks().forEach((track) => track.stop());
-
+      recorder.onerror = () => {
+        cancelRecording();
+        notifyToast('Recording stopped', 'Could not record this voice note.', 'error');
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (recordingSession.current !== session) return;
+        mediaRecorderRef.current = null;
+        clearInterval(recordingTimerRef.current);
+        setIsRecording(false);
+        if (!chunks.length)
+          return notifyToast('No audio', 'Record for a little longer and try again.', 'error');
+        const type = (chunks[0].type || recorder.mimeType).split(';')[0];
+        const ext = type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : 'webm';
+        const file = new File(chunks, ['voice_', Date.now(), '.', ext].join(''), { type });
+        if (file.size > 20 * 1024 * 1024)
+          return notifyToast('Voice note too large', 'Record a shorter message.', 'error');
         setUploading(true);
-        if (isDmMode) {
-          await sendDirectMessage('', audioFile, 'voice', guest, currentReply);
-          setDmReplyingTo(null);
-        } else {
-          await sendMessage('', audioFile, 'voice', guest, currentReply);
-          setReplyingTo(null);
+        try {
+          const ok = await (isDmMode ? sendDirectMessage : sendMessage)(
+            '',
+            file,
+            'voice',
+            guest,
+            currentReply,
+          );
+          if (!ok) notifyToast('Voice note failed', 'Could not send this recording. Try again.', 'error');
+          else if (session === recordingSession.current) (isDmMode ? setDmReplyingTo : setReplyingTo)(null);
+        } catch {
+          notifyToast('Voice note failed', 'Could not upload this recording.', 'error');
+        } finally {
+          setUploading(false);
         }
-        setUploading(false);
       };
-
-      mediaRecorder.start();
+      recorder.start();
       setIsRecording(true);
       setRecordingSeconds(0);
-      recordingTimerRef.current = setInterval(() => {
-        setRecordingSeconds((prev) => prev + 1);
-      }, 1000);
+      recordingTimerRef.current = setInterval(() => setRecordingSeconds((prev) => prev + 1), 1000);
     } catch {
-      notifyToast('Microphone unavailable', 'Please allow microphone access to record voice notes.', 'error');
+      stream?.getTracks().forEach((t) => t.stop());
+      mediaRecorderRef.current = null;
+      notifyToast('Microphone unavailable', 'Allow microphone access and try again.', 'error');
     }
-  };
+  }
 
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.stop();
-      setIsRecording(false);
-      clearInterval(recordingTimerRef.current);
+  function stopRecording() {
+    const recorder = mediaRecorderRef.current;
+    if (recorder?.state === 'recording') recorder.stop();
+  }
+  function cancelRecording() {
+    recordingSession.current++;
+    const recorder = mediaRecorderRef.current;
+    if (recorder) {
+      recorder.onstop = null;
+      stopRecording();
+      recorder.stream.getTracks().forEach((t) => t.stop());
+      mediaRecorderRef.current = null;
     }
-  };
-
-  const cancelRecording = () => {
-    if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.onstop = null;
-      mediaRecorderRef.current.stop();
-      mediaRecorderRef.current.stream?.getTracks().forEach((t) => t.stop());
-      setIsRecording(false);
-      clearInterval(recordingTimerRef.current);
-    }
-  };
+    setIsRecording(false);
+    clearInterval(recordingTimerRef.current);
+  }
 
   // Submit message or save edit
   const handleSend = async (e) => {
@@ -975,14 +982,6 @@ export default function Chat() {
         onJumpToMessage={handleJumpToMessage}
         onUnpin={(id) => (!isDmMode ? togglePinMessage(id) : directAction(id))}
       />
-      <CallOverlay callState={callState} guest={guest} token={token} onEnd={handleCallEnd} />
-      {incomingCall && (
-        <IncomingCallToast
-          call={incomingCall}
-          onAccept={acceptIncomingCall}
-          onDecline={declineIncomingCall}
-        />
-      )}
     </Box>
   );
 }
